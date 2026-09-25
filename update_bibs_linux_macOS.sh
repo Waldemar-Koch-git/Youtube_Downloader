@@ -1,211 +1,150 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
-echo ""
+# Compatible with the Bash 3.2 shipped with macOS.
+set -u
+
+echo
 echo "========================================"
 echo "   yt-dlp Package Manager - Update & Check"
 echo "========================================"
-echo ""
+echo
 echo "[INFO] Checking Python environment..."
-echo ""
+echo
 
-# Determine Python command (prefer python3)
-if command -v python3 &> /dev/null; then
-    PYTHON_CMD="python3"
-elif command -v python &> /dev/null; then
-    PYTHON_CMD="python"
+VENV_DIR="$HOME/.venvs/yt-downloader"
+VENV_PYTHON="$VENV_DIR/bin/python"
+if [ -x "$VENV_PYTHON" ]; then
+    PYTHON_CMD="$VENV_PYTHON"
+elif command -v python3 >/dev/null 2>&1; then
+    PYTHON_CMD="$(command -v python3)"
+elif command -v python >/dev/null 2>&1; then
+    PYTHON_CMD="$(command -v python)"
 else
-    echo "[ERROR] Python is not installed or not on PATH!"
-    echo ""
-    echo "Please install Python from https://www.python.org/"
-    echo "On Linux/macOS: python3 or python."
+    echo "[ERROR] Python is not installed or not on PATH."
     exit 1
 fi
 
-# Show Python version
-PYTHON_VER=$($PYTHON_CMD --version 2>&1)
-echo "[OK] $PYTHON_VER found"
-echo ""
+if ! PYTHON_VER=$("$PYTHON_CMD" --version 2>&1); then
+    echo "[ERROR] Cannot run Python: $PYTHON_CMD"
+    exit 1
+fi
+echo "[OK] $PYTHON_VER found ($PYTHON_CMD)"
+echo
 
-# Check pip availability
-$PYTHON_CMD -m pip --version &> /dev/null
-if [ $? -ne 0 ]; then
-    echo "[ERROR] pip is not available!"
-    echo ""
-    echo "Please install pip: $PYTHON_CMD -m ensurepip --upgrade"
+if ! "$PYTHON_CMD" -m pip --version >/dev/null 2>&1; then
+    echo "[ERROR] pip is not available for $PYTHON_CMD."
+    echo "Try: $PYTHON_CMD -m ensurepip --upgrade"
     exit 1
 fi
 echo "[OK] pip is available"
-echo ""
+echo
 
-# ─────────────────────────────────────────────────────────────────────────
-# Helper: pip_install <upgrade|install> <package> [package ...]
-#
-# On many modern distros (Debian/Ubuntu system Python, Homebrew Python on
-# macOS) pip refuses to install into the system Python at all and fails
-# with "externally-managed-environment" (PEP 668). This helper detects
-# that specific error and automatically retries once with
-# --break-system-packages, which is safe here because this script only
-# ever installs the three packages this app needs.
-# ─────────────────────────────────────────────────────────────────────────
-pip_install() {
-    local action="$1"
-    shift
-    local extra_args=()
-    if [ "$action" = "upgrade" ]; then
-        extra_args+=(--upgrade)
+# Linux and macOS use the system ffmpeg/ffprobe binaries. static-ffmpeg is
+# needed only by the Windows GUI, so it is not installed here.
+PACKAGES=("yt-dlp[default]" "mutagen")
+TO_INSTALL=()
+PRESENT_PACKAGES=()
+PRESENT_BASES=()
+PRESENT_VERSIONS=()
+
+echo "[INFO] Checking installed packages..."
+echo
+for package in "${PACKAGES[@]}"; do
+    base="${package%\[default\]}"
+    if version=$("$PYTHON_CMD" -c "import importlib.metadata as m; print(m.version('$base'))" 2>/dev/null); then
+        echo "[FOUND] $package (version: $version)"
+        PRESENT_PACKAGES+=("$package")
+        PRESENT_BASES+=("$base")
+        PRESENT_VERSIONS+=("$version")
+    else
+        echo "[MISSING] $package"
+        TO_INSTALL+=("$package")
     fi
+done
+echo
 
-    local output
-    output=$($PYTHON_CMD -m pip install "${extra_args[@]}" "$@" 2>&1)
-    local status=$?
+echo "[INFO] Checking for available updates..."
+echo
+if ! OUTDATED_LIST=$("$PYTHON_CMD" -m pip list --outdated --format=columns 2>&1); then
+    echo "[ERROR] The update check failed:"
+    echo "$OUTDATED_LIST"
+    exit 1
+fi
 
-    if [ $status -ne 0 ] && echo "$output" | grep -q "externally-managed-environment"; then
-        echo "[INFO] This Python installation is externally managed (PEP 668 –"
-        echo "       common on Debian/Ubuntu system Python and Homebrew Python)."
-        echo "[INFO] Retrying with --break-system-packages (installs only the"
-        echo "       3 packages this app needs, nothing else is touched)..."
-        echo ""
-        output=$($PYTHON_CMD -m pip install --break-system-packages "${extra_args[@]}" "$@" 2>&1)
-        status=$?
+for i in "${!PRESENT_PACKAGES[@]}"; do
+    package="${PRESENT_PACKAGES[$i]}"
+    base="${PRESENT_BASES[$i]}"
+    current="${PRESENT_VERSIONS[$i]}"
+    latest=$(printf '%s\n' "$OUTDATED_LIST" |
+        awk -v name="$base" 'tolower($1) == tolower(name) {print $3; exit}')
+    if [ -n "$latest" ]; then
+        echo "[UPDATE] $package: $current -> $latest"
+        TO_INSTALL+=("$package")
+    else
+        echo "[CURRENT] $package is up to date ($current)"
+    fi
+done
+echo
+
+pip_install() {
+    local output status
+    output=$("$PYTHON_CMD" -m pip install --upgrade "$@" 2>&1)
+    status=$?
+    if [ "$status" -eq 0 ]; then
+        echo "$output"
+        return 0
     fi
 
     echo "$output"
-
-    if [ $status -ne 0 ]; then
-        echo ""
-        echo "[HINT] If this still fails, consider a virtual environment instead:"
-        echo "       $PYTHON_CMD -m venv ~/.venvs/yt-downloader"
-        echo "       source ~/.venvs/yt-downloader/bin/activate"
-        echo "       pip install \"yt-dlp[default]\" mutagen"
+    if [[ "$output" != *externally-managed-environment* ]] || [ "$PYTHON_CMD" = "$VENV_PYTHON" ]; then
+        return "$status"
     fi
 
-    return $status
+    echo "[INFO] Python is externally managed. Creating an isolated environment at $VENV_DIR"
+    if ! mkdir -p "$(dirname "$VENV_DIR")"; then
+        return 1
+    fi
+    if [ ! -x "$VENV_PYTHON" ] && ! "$PYTHON_CMD" -m venv "$VENV_DIR"; then
+        echo "[ERROR] Could not create the virtual environment. Install Python's venv support."
+        return 1
+    fi
+    PYTHON_CMD="$VENV_PYTHON"
+    # A new environment needs all app packages, including those already in
+    # the system Python installation.
+    "$PYTHON_CMD" -m pip install --upgrade "${PACKAGES[@]}"
 }
 
-# Defined packages
-# Note: FFmpeg is NOT installed separately anymore.
-# static-ffmpeg downloads and caches the current FFmpeg binary automatically
-# on first start of the downloader (not needed at all on Linux/macOS, see README).
-PACKAGES=("yt-dlp[default]" "static-ffmpeg" "mutagen")
-
-MISSING=()
-HAS_UPDATES=0
-
-# Check which packages are missing
-# Uses importlib.metadata (Python standard library) instead of the deprecated
-# pkg_resources / setuptools, which is not guaranteed to be installed on every
-# Python setup (e.g. a plain "python3 -m venv" on newer Python versions).
-echo "[INFO] Checking installed packages..."
-echo ""
-
-for PACKAGE in "${PACKAGES[@]}"; do
-    # Strip the "[default]" extra to get the base package name
-    if [[ "$PACKAGE" == *"[default]"* ]]; then
-        BASE="${PACKAGE%\[default\]}"
-    else
-        BASE="$PACKAGE"
-    fi
-
-    $PYTHON_CMD -c "import importlib.metadata as m; m.version('$BASE')" &> /dev/null
-    if [ $? -ne 0 ]; then
-        echo "[MISSING] $PACKAGE"
-        MISSING+=("$PACKAGE")
-    else
-        VERSION=$($PYTHON_CMD -c "import importlib.metadata as m; print(m.version('$BASE'))" 2>&1)
-        echo "[FOUND] $PACKAGE (version: $VERSION)"
-    fi
-done
-
-echo ""
-
-# Check for available updates
-echo "[INFO] Checking for available updates..."
-echo ""
-
-OUTDATED_LIST=$($PYTHON_CMD -m pip list --outdated --format=columns 2>/dev/null)
-
-for PACKAGE in "${PACKAGES[@]}"; do
-    if [[ "$PACKAGE" == *"[default]"* ]]; then
-        BASE="${PACKAGE%\[default\]}"
-    else
-        BASE="$PACKAGE"
-    fi
-
-    # Only consider packages that are actually installed (skip missing ones here,
-    # they are handled by the install step below)
-    CURRENT=$($PYTHON_CMD -c "import importlib.metadata as m; print(m.version('$BASE'))" 2>/dev/null)
-    if [ -z "$CURRENT" ]; then
-        continue
-    fi
-
-    OUTDATED=$(echo "$OUTDATED_LIST" | grep "^$BASE " | awk '{print $2}')
-    if [ -n "$OUTDATED" ]; then
-        echo "[UPDATE] Update available for $PACKAGE (current $CURRENT -> $OUTDATED)"
-        HAS_UPDATES=1
-    else
-        echo "[CURRENT] $PACKAGE is up to date ($CURRENT)"
-    fi
-done
-
-echo ""
-
-# Install missing packages
-if [ ${#MISSING[@]} -gt 0 ]; then
-    echo "[ACTION] Installing missing packages..."
-    echo ""
-    pip_install install "${MISSING[@]}"
-    if [ $? -ne 0 ]; then
-        echo "[ERROR] Installation failed!"
+if [ "${#TO_INSTALL[@]}" -gt 0 ]; then
+    echo "[ACTION] Installing missing packages and available updates..."
+    echo
+    if ! pip_install "${TO_INSTALL[@]}"; then
+        echo "[ERROR] Installation or update failed."
         exit 1
     fi
-    echo "[SUCCESS] Missing packages have been installed"
-    echo ""
-fi
-
-# Install updates
-if [ $HAS_UPDATES -eq 1 ]; then
-    echo "[ACTION] Installing updates..."
-    echo ""
-    pip_install upgrade "yt-dlp[default]" static-ffmpeg mutagen
-    if [ $? -ne 0 ]; then
-        echo "[ERROR] Update failed!"
-        exit 1
-    fi
-    echo "[SUCCESS] All packages have been updated"
-    echo ""
+    echo "[SUCCESS] Package installation completed."
 else
-    if [ ${#MISSING[@]} -eq 0 ]; then
-        echo "[OK] All packages are present and up to date!"
-        echo ""
-    fi
+    echo "[OK] All Python packages are present and up to date!"
 fi
+echo
 
-# Summary
 echo "========================================"
 echo "  Current installation:"
 echo "========================================"
-echo ""
+echo
+"$PYTHON_CMD" -c "import importlib.metadata as m; print('yt-dlp: version ' + m.version('yt-dlp'))" 2>/dev/null || echo "yt-dlp: not available"
+"$PYTHON_CMD" -c "import importlib.metadata as m; print('mutagen: version ' + m.version('mutagen'))" 2>/dev/null || echo "mutagen: not available"
 
-# Show yt-dlp version
-if command -v yt-dlp &> /dev/null; then
-    YTDLP_VER=$(yt-dlp --version 2>&1)
-    echo "yt-dlp: version $YTDLP_VER"
+if command -v ffmpeg >/dev/null 2>&1 && command -v ffprobe >/dev/null 2>&1; then
+    echo "ffmpeg and ffprobe: available"
 else
-    echo "yt-dlp: not on PATH or not available"
+    echo "[WARNING] ffmpeg or ffprobe is missing. Install ffmpeg with Homebrew (macOS) or your package manager (Linux)."
 fi
 
-# Check static-ffmpeg (optional on Linux/macOS)
-$PYTHON_CMD -c "import static_ffmpeg; print('static-ffmpeg: installed (not required on Linux/macOS, system ffmpeg is used instead)')" 2>/dev/null
-if [ $? -ne 0 ]; then
-    echo "static-ffmpeg: not installed (fine on Linux/macOS as long as system ffmpeg is installed)"
+if [ "$PYTHON_CMD" = "$VENV_PYTHON" ]; then
+    SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+    echo "Run the GUI with: \"$PYTHON_CMD\" \"$SCRIPT_DIR/yt_downloader_gui.py\""
 fi
 
-# Check mutagen
-$PYTHON_CMD -c "import importlib.metadata as m; print(f'mutagen: version {m.version(\"mutagen\")}')" 2>/dev/null
-if [ $? -ne 0 ]; then
-    echo "mutagen: not available"
-fi
-
-echo ""
+echo
 echo "[DONE] All checks completed!"
-echo ""
+echo

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 
-__version__ = '5.2.0'
+__version__ = '5.3.0'
 
 """
 YouTube Downloader GUI  –  cross-platform (Windows / Linux / macOS)
@@ -13,8 +13,8 @@ live from the main window and persisted to yt_d_config.txt.
 
 Author:  Waldemar Koch
 Co-Author: E.S.
-Updated: 2026 July 22
-License: MIT
+Updated: 2026 Sept. 25
+License: Custom Non-Commercial License
 
 System requirements
 ────────────────────
@@ -39,13 +39,19 @@ import shutil
 import threading
 import platform
 import time
+import logging
+import queue
+import tempfile
+from dataclasses import dataclass
 import yt_dlp
-from tkinter import *
+from tkinter import BooleanVar, Canvas, DoubleVar, END, Frame, Label, StringVar, SUNKEN, Text, Tk, Toplevel
 from tkinter import ttk, filedialog, messagebox
 from threading import Thread
 from os import path, makedirs
 from subprocess import Popen
 from urllib.parse import urlparse, parse_qs
+
+logger = logging.getLogger(__name__)
 
 # ─────────────────────────────────────────────────────────────────────────────
 #  Platform detection
@@ -53,13 +59,6 @@ from urllib.parse import urlparse, parse_qs
 IS_WINDOWS = platform.system() == 'Windows'
 IS_LINUX   = platform.system() == 'Linux'
 IS_MAC     = platform.system() == 'Darwin'
-
-# Set the window title via os.system() only on Windows;
-# on Linux/macOS, Tkinter sets the window title directly.
-if IS_WINDOWS:
-    from os import system
-    system(f'title YouTube Downloader - Version {__version__}')
-
 
 # ─────────────────────────────────────────────────────────────────────────────
 #  Provide FFmpeg + ffprobe
@@ -82,6 +81,8 @@ def _setup_ffmpeg():
         except ImportError:
             print('Warning: static_ffmpeg not installed – '
                   'ffmpeg must be on PATH manually.')
+        except Exception as exc:
+            logger.warning('Cannot set up static FFmpeg: %s', exc)
     else:
         if not shutil.which('ffmpeg'):
             print('\n' + '!' * 60)
@@ -94,9 +95,6 @@ def _setup_ffmpeg():
         if not shutil.which('ffprobe'):
             print('Warning: ffprobe not found – '
                   'some features may be limited.')
-
-
-_setup_ffmpeg()
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -192,6 +190,8 @@ _EN: dict[str, str] = {
     'status_download_done': 'Download complete!',
     'status_download_cancelled': 'Download cancelled.',
     'status_download_none': 'No download completed.',
+    'status_download_error': 'Download failed.',
+    'status_download_busy': 'A download is already running.',
     'status_skipped': 'Skipped: {u}…',
     'status_urls_checking': 'Checking URLs...',
     'status_video_from_playlist': 'Loading video {idx} from playlist...',
@@ -382,6 +382,8 @@ _DE: dict[str, str] = {
     'status_download_done': 'Download abgeschlossen!',
     'status_download_cancelled': 'Download abgebrochen.',
     'status_download_none': 'Kein Download abgeschlossen.',
+    'status_download_error': 'Download fehlgeschlagen.',
+    'status_download_busy': 'Ein Download läuft bereits.',
     'status_skipped': 'Übersprungen: {u}…',
     'status_urls_checking': 'URLs werden geprüft...',
     'status_video_from_playlist': 'Lade Video {idx} aus Playlist...',
@@ -572,6 +574,8 @@ _FA: dict[str, str] = {
     'status_download_done': 'دانلود کامل شد!',
     'status_download_cancelled': 'دانلود لغو شد.',
     'status_download_none': 'هیچ دانلودی کامل نشد.',
+    'status_download_error': 'دانلود ناموفق بود.',
+    'status_download_busy': 'یک دانلود در حال اجراست.',
     'status_skipped': 'رد شد: {u}…',
     'status_urls_checking': 'در حال بررسی آدرس\u200cها...',
     'status_video_from_playlist': 'در حال بارگذاری ویدیو {idx} از پلی\u200cلیست...',
@@ -904,16 +908,22 @@ def _config_load() -> dict:
                     continue
                 typ, _ = _CONFIG_SCHEMA[key]
                 if typ == 'bool':
-                    result[key] = raw.lower() in ('1', 'true', 'yes', 'ja')
+                    value = raw.lower()
+                    if value in ('1', 'true', 'yes', 'ja'):
+                        result[key] = True
+                    elif value in ('0', 'false', 'no', 'nein'):
+                        result[key] = False
+                    else:
+                        logger.warning('Invalid boolean value for %s in %s', key, _CONFIG_FILE)
                 elif typ == 'int':
                     try:
                         result[key] = int(raw)
                     except ValueError:
-                        pass
+                        logger.warning('Invalid integer value for %s in %s', key, _CONFIG_FILE)
                 else:
                     result[key] = raw
-    except OSError:
-        pass
+    except OSError as exc:
+        logger.warning('Cannot read configuration %s: %s', _CONFIG_FILE, exc)
     return result
 
 
@@ -934,18 +944,30 @@ def _config_save(cfg: dict):
         if typ == 'bool':
             val = 'true' if val else 'false'
         lines.append(f'{key} = {val}')
+    temporary = None
     try:
-        with open(_CONFIG_FILE, 'w', encoding='utf-8') as fh:
+        with tempfile.NamedTemporaryFile(
+                mode='w', encoding='utf-8', newline='\n',
+                dir=path.dirname(_CONFIG_FILE), prefix='.yt_d_config_',
+                suffix='.tmp', delete=False) as fh:
+            temporary = fh.name
             fh.write('\n'.join(lines) + '\n')
-    except OSError:
-        pass
+        os.replace(temporary, _CONFIG_FILE)
+    except OSError as exc:
+        logger.warning('Cannot save configuration %s: %s', _CONFIG_FILE, exc)
+    finally:
+        if temporary and path.exists(temporary):
+            try:
+                os.remove(temporary)
+            except OSError:
+                logger.warning('Cannot remove temporary configuration %s', temporary)
 
 
 # ═════════════════════════════════════════════════════════════════════════════
 #  Helper functions
 # ═════════════════════════════════════════════════════════════════════════════
 
-def _unique_path(filepath: str, known_names: set | None = None) -> str:
+def _unique_path(filepath: str, known_names: set[str] | None = None) -> str:
     """
     Returns a unique file path.
     Checks both against files that actually exist on disk and against
@@ -981,12 +1003,12 @@ def _unique_path(filepath: str, known_names: set | None = None) -> str:
         i += 1
 
 
-def _scan_existing_stems(folder: str) -> set:
+def _scan_existing_stems(folder: str) -> set[str]:
     """
     Returns a set of all filenames (without extension) found in *folder*.
     Called once when the download starts.
     """
-    stems: set = set()
+    stems: set[str] = set()
     try:
         for entry in os.scandir(folder):
             if entry.is_file():
@@ -996,7 +1018,7 @@ def _scan_existing_stems(folder: str) -> set:
     return stems
 
 
-def _collect_final_path(opts: dict) -> tuple:
+def _collect_final_path(opts: dict) -> tuple[dict, list[str | None]]:
     """
     Attaches both a postprocessor_hook AND a progress_hook that write the
     final file path into a 1-element list once all postprocessors are done.
@@ -1007,7 +1029,7 @@ def _collect_final_path(opts: dict) -> tuple:
     therefore kept (never overwritten with an empty value) and additionally
     determined from the download status via progress_hook as a fallback.
     """
-    result: list = [None]
+    result: list[str | None] = [None]
 
     def _pp_hook(d):
         if d.get('status') != 'finished':
@@ -1037,7 +1059,8 @@ def _collect_final_path(opts: dict) -> tuple:
     return new_opts, result
 
 
-def _resolve_outtmpl_unique(url: str, base_opts: dict, known_names: set) -> dict:
+def _resolve_outtmpl_unique(url: str, base_opts: dict,
+                            known_names: set[str]) -> dict:
     """
     Fetches the video title beforehand (download=False), computes a
     unique destination filename from it, and sets it as a fixed outtmpl.
@@ -1061,7 +1084,8 @@ def _resolve_outtmpl_unique(url: str, base_opts: dict, known_names: set) -> dict
                 title       = info.get('title') or info.get('id') or 'video'
                 ext         = info.get('ext', 'mp3')
                 webpage_url = info.get('webpage_url') or info.get('url') or ''
-    except Exception:
+    except Exception as exc:
+        logger.warning('Cannot read video metadata for %s: %s', url, exc)
         return base_opts
 
     if not title:
@@ -1108,7 +1132,8 @@ def _resolve_outtmpl_unique(url: str, base_opts: dict, known_names: set) -> dict
     return new_opts
 
 
-def _rename_after_download(final_path_ref: list, known_names: set):
+def _rename_after_download(final_path_ref: list[str | None],
+                           known_names: set[str]) -> None:
     """
     Records the finished filename in known_names.
     If the extension changed (e.g. webm→mp3), searches for the actual file.
@@ -1161,8 +1186,10 @@ def _embed_thumbnail_as_jpeg(media_fp: str, ffmpeg_exe: str):
             [ffmpeg_exe, '-y', '-i', th_src,
              '-vf', 'scale=500:-1', '-q:v', '4', th_jpg],
             stdout=_sp.DEVNULL, stderr=_sp.DEVNULL, check=True)
-    except Exception:
+    except Exception as exc:
+        logger.warning('Cannot convert thumbnail for %s: %s', media_fp, exc)
         return
+    embedded = False
     try:
         with open(th_jpg, 'rb') as fh:
             jpg_data = fh.read()
@@ -1181,6 +1208,7 @@ def _embed_thumbnail_as_jpeg(media_fp: str, ffmpeg_exe: str):
                 base64.b64encode(pic.write()).decode('ascii')
             ]
             audio.save()
+            embedded = True
 
         elif ext_lower == '.mp3':
             from mutagen.id3 import ID3, APIC, error as ID3Error
@@ -1197,6 +1225,7 @@ def _embed_thumbnail_as_jpeg(media_fp: str, ffmpeg_exe: str):
                 data=jpg_data,
             ))
             tags.save(media_fp, v2_version=3)
+            embedded = True
 
         elif ext_lower in ('.mp4', '.mkv', '.webm'):
             # FFmpeg remux: original + cover → temp file → replace original
@@ -1222,17 +1251,19 @@ def _embed_thumbnail_as_jpeg(media_fp: str, ffmpeg_exe: str):
                            tmp_out]
                 _sp.run(cmd, stdout=_sp.DEVNULL, stderr=_sp.DEVNULL, check=True)
                 os.replace(tmp_out, media_fp)
-            except Exception:
+                embedded = True
+            except Exception as exc:
+                logger.warning('Cannot embed thumbnail in %s: %s', media_fp, exc)
                 if os.path.isfile(tmp_out):
                     try:
                         os.remove(tmp_out)
                     except OSError:
                         pass
 
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.warning('Cannot embed thumbnail in %s: %s', media_fp, exc)
     finally:
-        for tmp in (th_jpg, th_src):
+        for tmp in (th_jpg, th_src if embedded else None):
             if tmp and os.path.isfile(tmp):
                 try:
                     os.remove(tmp)
@@ -1332,7 +1363,7 @@ def _channel_name_from_url(url: str) -> str:
             # Fragment/Query abschneiden
             part = part.split('?')[0].split('#')[0].split('/')[0].strip()
             # Remove characters that are invalid in folder names
-            safe = re.sub(r'[\\/*?:"<>|]', '_', part).strip()
+            safe = re.sub(r'[\\/*?:"<>|]', '_', part).strip(' .')
             return safe or 'channel'
     return 'channel'
 
@@ -1416,7 +1447,7 @@ def _open_folder(folder: str):
     """
     norm = os.path.normpath(folder)
     if IS_WINDOWS:
-        Popen(f'explorer "{norm}"')
+        Popen(['explorer', norm])
     elif IS_MAC:
         Popen(['open', norm])
     else:
@@ -1969,7 +2000,8 @@ class ConfigMixin:
 
     def _save_config(self, *_):
         """Saves all current settings to yt_d_config.txt immediately."""
-        _config_save(self._collect_config())
+        self._cfg.update(self._collect_config())
+        _config_save(self._cfg)
 
     def browse_folder(self, kind):
         d = filedialog.askdirectory(title=T('browse_dialog_title', kind=kind.capitalize()))
@@ -1990,8 +2022,7 @@ class ConfigMixin:
         _open_folder(folder)
 
     def _ensure_dir(self, d):
-        if not path.exists(d):
-            makedirs(d)
+        makedirs(d, exist_ok=True)
 
 
 class I18nMixin:
@@ -2561,7 +2592,7 @@ class UIBuildMixin:
         ):
             var.trace_add('write', self._save_config)
 
-    def _get_urls(self) -> list:
+    def _get_urls(self) -> list[str]:
         raw = self.url_text.get('1.0', END)
         return [l.strip() for l in raw.splitlines()
                 if l.strip().startswith('http')]
@@ -2634,6 +2665,18 @@ class UIBuildMixin:
         self.set_status(T('status_fields_cleared'))
 
 
+@dataclass(frozen=True)
+class DownloadSettings:
+    audio_path: str
+    video_path: str
+    audio_format: str
+    video_format: str
+    mp3_bitrate: str
+    cookies_browser: str
+    write_tags: bool
+    write_thumbnail: bool
+
+
 class AnalysisMixin:
     """
     URL analysis: builds yt-dlp option dicts and inspects a URL/playlist
@@ -2654,7 +2697,7 @@ class AnalysisMixin:
         self._fetch_playlist_flat                               (PlaylistMixin)
     """
 
-    def _base_opts(self) -> dict:
+    def _base_opts(self, settings: DownloadSettings) -> dict:
         """
         Minimal yt-dlp options – only the ffmpeg path and cookies.
         Used for both analysis AND download.
@@ -2675,14 +2718,14 @@ class AnalysisMixin:
             node_path = '/usr/bin/node'
         if node_path:
             opts['js_runtimes'] = {'node': {'path': node_path}}
-        browser = self.cookies_browser_var.get().strip()
+        browser = settings.cookies_browser.strip()
         if browser:
             # cookiesfrombrowser expects a tuple: (browser, profile, keyring, container)
             # Fill missing fields with None so yt-dlp doesn't crash
             opts['cookiesfrombrowser'] = (browser, None, None, None)
         return opts
 
-    def _download_opts(self, mode: str = '') -> dict:
+    def _download_opts(self, mode: str, settings: DownloadSettings) -> dict:
         """
         Extended yt-dlp options for real downloads:
         _base_opts() + metadata tags + embed thumbnail (if enabled).
@@ -2696,7 +2739,7 @@ class AnalysisMixin:
               A postprocessor_hook instead converts the downloaded
               .webp/.jpg to JPEG – EmbedThumbnail then embeds the JPEG.
         """
-        opts = self._base_opts()
+        opts = self._base_opts(settings)
 
         # static_ffmpeg provides both ffmpeg AND ffprobe → resolve directly via which
         ffprobe_exe = shutil.which('ffprobe')
@@ -2705,13 +2748,13 @@ class AnalysisMixin:
 
         is_video = mode.startswith('video')
         pps = []
-        if self.write_tags_var.get():
+        if settings.write_tags:
             pps.append({
                 'key':          'FFmpegMetadata',
                 'add_metadata': True,
                 'add_chapters': False,
             })
-        if self.write_thumbnail_var.get():
+        if settings.write_thumbnail:
             opts['writethumbnail'] = True
             if not is_video:
                 if mode == 'audio_mp3':
@@ -2749,22 +2792,24 @@ class AnalysisMixin:
         return opts
 
     def analyze_url(self):
+        urls = self._get_urls()
+        if not urls:
+            messagebox.showwarning(T('title_error'), T('msg_no_valid_url'))
+            return
+        url = urls[0]
+        settings = self._snapshot_settings()
+
         def worker():
-            urls = self._get_urls()
-            if not urls:
-                messagebox.showwarning(T('title_error'), T('msg_no_valid_url'))
-                return
-            url = urls[0]
             p   = _parse_yt_url(url)
             self._status_async(T('status_analyzing'), True)
             try:
                 # ── Case 1: video with playlist context ───────────────────────
                 if p['is_video_in_playlist']:
-                    pl_entries, pl_title = self._fetch_playlist_flat(p['list_id'])
+                    pl_entries, pl_title = self._fetch_playlist_flat(p['list_id'], settings)
 
                     target_url = _resolve_entry_from_playlist(pl_entries, p) or url
 
-                    opts_v = self._base_opts()
+                    opts_v = self._base_opts(settings)
                     opts_v['noplaylist'] = True
                     with yt_dlp.YoutubeDL(opts_v) as ydl:
                         full = ydl.extract_info(target_url, download=False)
@@ -2792,7 +2837,7 @@ class AnalysisMixin:
                         T('pl_status_loaded', t=pl_title, done=cnt_dl, total=cnt)
                         if cnt else T('pl_status_load_failed'))
 
-                    self.root.after(0, lambda: (
+                    self._call_ui(lambda: (
                         self._toggle_advanced(force_open=True),
                         self._toggle_playlist(force_open=True),
                         self.title_label.config(
@@ -2809,7 +2854,7 @@ class AnalysisMixin:
                     return
 
                 # ── Case 2: pure playlist URL ──────────────────────────────────
-                opts = self._base_opts()
+                opts = self._base_opts(settings)
                 opts['extract_flat'] = True
                 with yt_dlp.YoutubeDL(opts) as ydl:
                     info = ydl.extract_info(url, download=False)
@@ -2824,7 +2869,7 @@ class AnalysisMixin:
                         'list_id': p['list_id'],
                     }
                     pl_title = info.get('title', '')
-                    self.root.after(0, lambda: (
+                    self._call_ui(lambda: (
                         self.title_label.config(
                             text=T('pl_title_bar', t=pl_title, done=cnt_dl, total=cnt)),
                         self.set_status(T('status_playlist_detected', done=cnt_dl, total=cnt)),
@@ -2838,7 +2883,7 @@ class AnalysisMixin:
                     return
 
                 # ── Case 3: single video without playlist ──────────────────────
-                opts2 = self._base_opts()
+                opts2 = self._base_opts(settings)
                 opts2['noplaylist'] = True
                 with yt_dlp.YoutubeDL(opts2) as ydl:
                     full = ydl.extract_info(url, download=False)
@@ -2847,7 +2892,7 @@ class AnalysisMixin:
                 self._video_formats = vfmts
                 self._audio_formats = afmts
 
-                self.root.after(0, lambda: (
+                self._call_ui(lambda: (
                     self._toggle_advanced(force_open=True),
                     self.title_label.config(text=T('video_title_bar', t=full.get('title', ''))),
                     self.video_combo.__setitem__('values',
@@ -2861,7 +2906,7 @@ class AnalysisMixin:
 
             except Exception as e:
                 err_msg = str(e)
-                self.root.after(0, lambda m=err_msg: (
+                self._call_ui(lambda m=err_msg: (
                     self.set_status(T('status_analysis_error')),
                     messagebox.showerror(T('title_error'), T('msg_analysis_error', m=m))))
 
@@ -2905,9 +2950,6 @@ class PlaylistMixin:
     Contract – expects on self:
         self.root                  Tk root
         self._pending_playlist     dict | None   (set in __init__)
-        self._playlist_event       threading.Event | None (set in __init__)
-        self._playlist_result      dict | None   (set in __init__)
-        self._playlist_cancel      bool          (set in __init__)
         self._cfg                  dict          (ConfigMixin)
         self.quick_bitrate_var     StringVar
         self.audio_path_var/self.video_path_var  StringVar (ConfigMixin)
@@ -2916,14 +2958,15 @@ class PlaylistMixin:
         self._get_urls                                           (UIBuildMixin)
     """
 
-    def _fetch_playlist_flat(self, list_id: str) -> tuple[list, str]:
+    def _fetch_playlist_flat(self, list_id: str,
+                             settings: DownloadSettings) -> tuple[list, str]:
         """
         Flat-extracts a playlist's entries (metadata only, no per-video
         info) by list_id. Returns ([], '') on any failure – callers then
         fall back to treating the URL as a single video.
         """
         try:
-            opts = self._base_opts()
+            opts = self._base_opts(settings)
             opts['extract_flat'] = True
             opts['noplaylist']   = False
             playlist_url = f'https://www.youtube.com/playlist?list={list_id}'
@@ -2932,15 +2975,9 @@ class PlaylistMixin:
             if pl_info:
                 entries = _deduplicate_entries(list(pl_info.get('entries', [])))
                 return entries, pl_info.get('title', '')
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning('Cannot load playlist %s: %s', list_id, exc)
         return [], ''
-
-    def _wait_for_popup(self) -> dict | None:
-        self._playlist_event.wait(timeout=900)
-        if self._playlist_cancel or self._playlist_result is None:
-            return None
-        return self._playlist_result
 
     def _open_playlist_popup(self, entries, default_mode, default_bitrate, title_prefix):
         pending = self._pending_playlist or {}
@@ -2951,42 +2988,32 @@ class PlaylistMixin:
                              checked_indices=pending.get('checked'),
                              downloaded_stems=pending.get('downloaded_stems'))
         self.root.wait_window(dlg)
-        self._playlist_result = dlg.result
-        self._playlist_cancel = (dlg.result is None)
         # Remember the checkbox state (even on cancel)
         if self._pending_playlist is not None:
             self._pending_playlist['checked'] = dlg.last_checked
-        if self._playlist_event:
-            self._playlist_event.set()
+        return dlg.result
 
     def _request_playlist_popup(self, entries, default_mode, default_bitrate,
-                                 title_prefix='Playlist') -> dict | None:
-        self._playlist_event  = threading.Event()
-        self._playlist_result = None
-        self._playlist_cancel = False
-        self.root.after(0, lambda: self._open_playlist_popup(
+                                  title_prefix='Playlist') -> dict | None:
+        return self._call_ui_sync(lambda: self._open_playlist_popup(
             entries, default_mode, default_bitrate, title_prefix))
-        return self._wait_for_popup()
 
     def _open_multiurl_popup(self, urls, default_mode, default_bitrate):
         dlg = MultiURLDialog(self.root, urls,
                              default_mode=default_mode,
                              default_bitrate=default_bitrate)
         self.root.wait_window(dlg)
-        self._playlist_result = dlg.result
-        self._playlist_cancel = (dlg.result is None)
-        if self._playlist_event:
-            self._playlist_event.set()
+        return dlg.result
 
     def _request_multiurl_popup(self, urls, default_mode, default_bitrate) -> dict | None:
-        self._playlist_event  = threading.Event()
-        self._playlist_result = None
-        self._playlist_cancel = False
-        self.root.after(0, lambda: self._open_multiurl_popup(
+        return self._call_ui_sync(lambda: self._open_multiurl_popup(
             urls, default_mode, default_bitrate))
-        return self._wait_for_popup()
 
     def open_playlist_editor(self):
+        urls = self._get_urls()
+        settings = self._snapshot_settings()
+        default_bitrate = self.quick_bitrate_var.get()
+
         def worker():
             existing = self._pending_playlist
 
@@ -2995,9 +3022,8 @@ class PlaylistMixin:
                 pl_title = existing.get('title') or T('pl_title_unknown')
                 self._status_async(T('status_playlist_cached', t=pl_title, n=len(entries)))
             else:
-                urls = self._get_urls()
                 if not urls:
-                    self.root.after(0, lambda: messagebox.showwarning(
+                    self._call_ui(lambda: messagebox.showwarning(
                         T('title_no_url'), T('msg_no_playlist_url')))
                     return
                 url = urls[0]
@@ -3010,21 +3036,21 @@ class PlaylistMixin:
                 self._update_pl_status(T('pl_status_loading_info'))
 
                 try:
-                    opts = self._base_opts()
+                    opts = self._base_opts(settings)
                     opts['extract_flat'] = True
                     opts['noplaylist']   = False
                     with yt_dlp.YoutubeDL(opts) as ydl:
                         info = ydl.extract_info(fetch_url, download=False)
                 except Exception as e:
                     err = str(e)
-                    self.root.after(0, lambda m=err: (
+                    self._call_ui(lambda m=err: (
                         self.set_status(T('status_load_error')),
                         messagebox.showerror(T('title_error'), T('msg_playlist_unavailable', m=m))))
                     self._update_pl_status(T('pl_status_error'))
                     return
 
                 if info.get('_type') != 'playlist':
-                    self.root.after(0, lambda: messagebox.showinfo(
+                    self._call_ui(lambda: messagebox.showinfo(
                         T('title_no_playlist'), T('msg_not_a_playlist')))
                     self._update_pl_status(T('pl_status_none_detected'))
                     self._status_async(T('status_playlist_none_detected'))
@@ -3034,7 +3060,7 @@ class PlaylistMixin:
                 pl_title = info.get('title', 'Unbekannte Playlist')
 
                 if not entries:
-                    self.root.after(0, lambda: messagebox.showinfo(
+                    self._call_ui(lambda: messagebox.showinfo(
                         T('title_empty'), T('msg_playlist_empty')))
                     self._update_pl_status(T('pl_status_empty'))
                     return
@@ -3046,9 +3072,9 @@ class PlaylistMixin:
             # Determine already-downloaded files (scan audio + video folders)
             # dl_stems: {stem: set('audio'|'video')} – a stem may exist in both folders
             dl_stems: dict = {}
-            for stem in _scan_existing_stems(self.audio_path_var.get()):
+            for stem in _scan_existing_stems(settings.audio_path):
                 dl_stems.setdefault(stem, set()).add('audio')
-            for stem in _scan_existing_stems(self.video_path_var.get()):
+            for stem in _scan_existing_stems(settings.video_path):
                 dl_stems.setdefault(stem, set()).add('video')
             if self._pending_playlist is None:
                 self._pending_playlist = {'entries': entries, 'title': pl_title}
@@ -3057,7 +3083,7 @@ class PlaylistMixin:
             result = self._request_playlist_popup(
                 entries,
                 default_mode    = self._cfg.get('playlist_mode', 'audio_mp3'),
-                default_bitrate = self._cfg.get('playlist_bitrate', self.quick_bitrate_var.get()),
+                default_bitrate = self._cfg.get('playlist_bitrate', default_bitrate),
                 title_prefix    = T('pl_title_prefix', t=pl_title))
 
             if result is None:
@@ -3067,12 +3093,14 @@ class PlaylistMixin:
                 return
 
             # Remember mode & bitrate for the next time it's opened
-            self._cfg['playlist_mode']    = result['mode']
-            self._cfg['playlist_bitrate'] = result['bitrate']
-            _config_save(self._cfg)
+            def remember_config():
+                self._cfg['playlist_mode'] = result['mode']
+                self._cfg['playlist_bitrate'] = result['bitrate']
+                _config_save(self._cfg)
+            self._call_ui_sync(remember_config)
 
             self._pending_playlist = {
-                'url':              self._get_urls()[0] if self._get_urls() else '',
+                'url':              urls[0] if urls else '',
                 'entries':          entries,
                 'title':            pl_title,
                 'result':           result,
@@ -3090,10 +3118,12 @@ class PlaylistMixin:
         Thread(target=worker, daemon=True).start()
 
     def download_pending_playlist(self):
+        settings = self._snapshot_settings()
+
         def worker():
             pending = self._pending_playlist
             if not pending or not pending.get('entries'):
-                self.root.after(0, lambda: messagebox.showwarning(
+                self._call_ui(lambda: messagebox.showwarning(
                     T('title_no_playlist'), T('msg_need_playlist_analyze')))
                 return
 
@@ -3119,23 +3149,25 @@ class PlaylistMixin:
 
             resolved = [_entry_url(entries[i]) for i in result['indices']]
             if not resolved:
-                self.root.after(0, lambda: messagebox.showwarning(
+                self._call_ui(lambda: messagebox.showwarning(
                     T('title_empty'), T('msg_no_urls_to_download')))
                 return
 
             self._pending_playlist = None
             self._update_pl_status(T('pl_status_downloading'))
-            self._run_urls(resolved, mode, bitrate, prefix)
-            self._update_pl_status(T('pl_status_none'))
+            try:
+                self._run_urls(resolved, mode, bitrate, prefix, settings)
+            finally:
+                self._update_pl_status(T('pl_status_none'))
 
-        Thread(target=worker, daemon=True).start()
+        self._start_download_worker(worker)
 
     def _reset_pending_playlist(self):
         self._pending_playlist = None
         self._pl_status_var.set(T('pl_status_none'))
 
     def _update_pl_status(self, text: str):
-        self.root.after(0, lambda: self._pl_status_var.set(text))
+        self._call_ui(lambda: self._pl_status_var.set(text))
 
 
 class DownloadMixin:
@@ -3212,17 +3244,9 @@ class DownloadMixin:
         return hook
 
     def _show_error_blocking(self, msg_key: str, **kwargs):
-        """
-        Shows an error messagebox from a worker thread and blocks (max 15s)
-        until it has been scheduled on the GUI thread, so the worker doesn't
-        race ahead (e.g. into further status updates) before the user has
-        actually seen the error.
-        """
-        ev = threading.Event()
-        self.root.after(0, lambda: (
-            messagebox.showerror(T('title_error'), T(msg_key, **kwargs)),
-            ev.set()))
-        ev.wait(15)
+        """Show an error on the GUI thread and wait until it is dismissed."""
+        self._call_ui_sync(lambda: messagebox.showerror(
+            T('title_error'), T(msg_key, **kwargs)))
 
     def _apply_audio_extract(self, opts: dict, codec: str, quality: str) -> dict:
         """
@@ -3247,12 +3271,13 @@ class DownloadMixin:
             opts['_opus_embed_ffmpeg'] = opts.get('ffmpeg_location') or 'ffmpeg'
         return opts
 
-    def _build_opts_for_mode(self, mode: str, bitrate: str) -> tuple[dict, str]:
+    def _build_opts_for_mode(self, mode: str, bitrate: str,
+                             settings: DownloadSettings) -> tuple[dict, str]:
         """Returns (opts, dest) matching the given mode."""
-        opts = self._download_opts(mode)
+        opts = self._download_opts(mode, settings)
 
         if mode == 'audio_mp3':
-            dest = self.audio_path_var.get()
+            dest = settings.audio_path
             opts.update({
                 'format': 'bestaudio/best',
                 'outtmpl': path.join(dest, '%(title)s.%(ext)s'),
@@ -3260,7 +3285,7 @@ class DownloadMixin:
             self._apply_audio_extract(opts, 'mp3', bitrate)
 
         elif mode == 'audio_opus':
-            dest = self.audio_path_var.get()
+            dest = settings.audio_path
             opts.update({
                 'format': ('bestaudio[ext=webm][acodec=opus]'
                            '/bestaudio[acodec=opus]'
@@ -3275,7 +3300,7 @@ class DownloadMixin:
             # MP4 video + M4A audio: both streams exist natively on YouTube's servers
             # → no re-encoding needed, fast merging, maximum compatibility
             # (no AV1 codec, also works in players without AV1 support)
-            dest = self.video_path_var.get()
+            dest = settings.video_path
             opts.update({
                 'format': ('bestvideo[ext=mp4][vcodec^=avc]+bestaudio[ext=m4a]'
                            '/bestvideo[ext=mp4]+bestaudio[ext=m4a]'
@@ -3286,7 +3311,7 @@ class DownloadMixin:
             })
 
         elif mode == 'video_mp4':
-            dest = self.video_path_var.get()
+            dest = settings.video_path
             opts.update({
                 'format': ('bestvideo[ext=mp4]+bestaudio[ext=m4a]'
                            '/bestvideo[ext=mp4]+bestaudio'
@@ -3294,7 +3319,7 @@ class DownloadMixin:
                            '/best'),
                 'outtmpl': path.join(dest, '%(title)s.%(ext)s'),
             })
-            vfmt = self.video_format_var.get()
+            vfmt = settings.video_format
             if vfmt == 'original':
                 # No merge_output_format – yt-dlp chooses the extension itself
                 pass
@@ -3304,7 +3329,7 @@ class DownloadMixin:
                 opts['merge_output_format'] = 'mp4'
 
         else:  # video_best
-            dest = self.video_path_var.get()
+            dest = settings.video_path
             opts.update({
                 'format': 'bestvideo+bestaudio/best',
                 'outtmpl': path.join(dest, '%(title)s.%(ext)s'),
@@ -3332,97 +3357,119 @@ class DownloadMixin:
         if _ff:
             _embed_thumbnail_as_jpeg(fp, _ff)
 
-    def _run_urls(self, urls: list, mode: str, bitrate: str, prefix: str,
-                  silent_errors: bool = False):
-        """Downloads an already-resolved list of URLs."""
+    def _download_batch(self, urls: list[str], base_opts: dict, dest: str,
+                        prefix: str, settings: DownloadSettings,
+                        error_policy: str = 'ask',
+                        resolve_playlist_indices: bool = False) -> tuple[list[str], list[str], bool]:
+        """Download each URL with shared naming, hooks, pause and cleanup."""
+        done: list[str] = []
+        skipped: list[str] = []
         total = len(urls)
-        done  = []
-        skipped = []
-
         self._cancel_flag = False
         self._pause_event.set()
         self._set_download_active(True)
-        self._status_async(T('status_download_starting', n=total), True)
+        try:
+            self._ensure_dir(dest)
+            known_names = _scan_existing_stems(dest)
+            playlist_cache: dict[str, list] = {}
+            for i, source_url in enumerate(urls):
+                if self._check_pause_cancel():
+                    break
+                url = source_url
+                try:
+                    if resolve_playlist_indices:
+                        p_url = _parse_yt_url(url)
+                        if p_url['is_video_in_playlist']:
+                            list_id = p_url['list_id']
+                            if list_id not in playlist_cache:
+                                pending = self._pending_playlist
+                                pl_entries = (pending.get('entries', []) if pending
+                                              and pending.get('list_id') == list_id else [])
+                                if not pl_entries:
+                                    pl_entries, _ = self._fetch_playlist_flat(list_id, settings)
+                                playlist_cache[list_id] = pl_entries
+                            pl_entries = playlist_cache[list_id]
+                            url = _resolve_entry_from_playlist(pl_entries, p_url) or url
 
-        # Determine destination folder and base opts once
-        base_opts, dest = self._build_opts_for_mode(mode, bitrate)
-        self._ensure_dir(dest)
-        known_names = _scan_existing_stems(dest)
-
-        for i, url in enumerate(urls):
-            if self._check_pause_cancel():
-                break
-
-            item_opts = dict(base_opts)
-            if 'watch?v=' in url or 'youtu.be/' in url:
-                item_opts['noplaylist'] = True
-
-            # Determine unique destination path BEFORE the download
-            item_opts = _resolve_outtmpl_unique(url, item_opts, known_names)
-            item_opts, final_path_ref = _collect_final_path(item_opts)
-            item_opts['progress_hooks'] = list(item_opts.get('progress_hooks') or []) + [
-                self._make_hook(
-                    f'{prefix} ({i+1}/{total})' if total > 1 else prefix,
-                    idx=i, total=total)]
-
-            self.root.after(0, lambda i=i, t=total: self.status_var.set(
-                T('status_download_n_of_t', i=i+1, t=t) if t > 1
-                else T('status_download_running')))
-
-            try:
-                with yt_dlp.YoutubeDL(item_opts) as ydl:
-                    info = ydl.extract_info(url)
+                    item_opts = dict(base_opts)
+                    if 'watch?v=' in url or 'youtu.be/' in url:
+                        item_opts['noplaylist'] = True
+                    item_opts = _resolve_outtmpl_unique(url, item_opts, known_names)
+                    item_opts, final_path_ref = _collect_final_path(item_opts)
+                    item_opts['progress_hooks'] = list(item_opts.get('progress_hooks') or []) + [
+                        self._make_hook(
+                            f'{prefix} ({i+1}/{total})' if total > 1 else prefix,
+                            idx=i, total=total)]
+                    self._status_async(
+                        T('status_download_n_of_t', i=i+1, t=total) if total > 1
+                        else T('status_download_running'))
+                    with yt_dlp.YoutubeDL(item_opts) as ydl:
+                        info = ydl.extract_info(url)
+                    _rename_after_download(final_path_ref, known_names)
+                    self._maybe_embed_thumbnail(item_opts, final_path_ref[0])
                     done.append(info.get('title', url))
-                _rename_after_download(final_path_ref, known_names)
-                self._maybe_embed_thumbnail(base_opts, final_path_ref[0])
-            except Exception as e:
-                if self._cancel_flag:
-                    break
-                if silent_errors:
+                except Exception as exc:
+                    if self._cancel_flag:
+                        break
                     skipped.append(url)
-                    self.root.after(0, lambda u=url, err=str(e): self.status_var.set(
-                        T('status_skipped', u=u[:60])))
-                    continue
-                keep_going = [True]
-                ev = threading.Event()
-                def _ask(err=str(e), u=url):
-                    keep_going[0] = messagebox.askyesno(
-                        T('title_error'),
-                        T('msg_error_at_url', u=u, err=err))
-                    ev.set()
-                self.root.after(0, _ask)
-                ev.wait(30)
-                if not keep_going[0]:
-                    break
+                    if error_policy == 'skip':
+                        self._status_async(T('status_skipped', u=url[:60]))
+                    elif error_policy == 'show':
+                        self._call_ui_sync(lambda e=str(exc): messagebox.showerror(
+                            T('title_error'), T('msg_error_generic', e=e)))
+                    else:
+                        keep_going = self._call_ui_sync(lambda e=str(exc), u=url:
+                            messagebox.askyesno(T('title_error'),
+                                                T('msg_error_at_url', u=u, err=e)))
+                        if not keep_going:
+                            self._cancel_flag = True
+                            break
+        finally:
+            cancelled = self._cancel_flag
+            self._set_download_active(False)
+        return done, skipped, cancelled
 
-        self._set_download_active(False)
+    def _run_urls(self, urls: list[str], mode: str, bitrate: str, prefix: str,
+                   settings: DownloadSettings, silent_errors: bool = False) -> bool:
+        """Downloads an already-resolved list of URLs."""
+        self._status_async(T('status_download_starting', n=len(urls)), True)
+        base_opts, dest = self._build_opts_for_mode(mode, bitrate, settings)
+        done, skipped, cancelled = self._download_batch(
+            urls, base_opts, dest, prefix, settings,
+            error_policy='skip' if silent_errors else 'ask')
 
         if done:
             n   = len(done)
-            cancelled_hint = T('msg_download_cancelled_hint') if self._cancel_flag else ''
+            cancelled_hint = T('msg_download_cancelled_hint') if cancelled else ''
             msg = T('msg_download_success', n=n, extra=cancelled_hint)
             if skipped:
                 msg += T('msg_download_skipped_hint', n=len(skipped))
             if n == 1:
                 msg += T('msg_download_success_single', title=done[0])
-            self.root.after(0, lambda: (
-                self.set_status(T('status_download_done') if not self._cancel_flag
+            self._call_ui_sync(lambda: (
+                self.set_status(T('status_download_done') if not cancelled
                                 else T('status_download_cancelled')),
                 self._reset_progress(),
                 messagebox.showinfo(T('title_success'), msg),
                 self._open_folder_if_wanted(dest)))
         else:
-            self.root.after(0, lambda: (
-                self.set_status(T('status_download_none')),
+            self._call_ui(lambda: (
+                self.set_status(T('status_download_cancelled') if cancelled
+                                else T('status_download_none')),
                 self._reset_progress()))
+        return cancelled
 
-    def _resolve_and_run(self, urls: list, mode: str, bitrate: str, prefix: str):
+    def _resolve_and_run(self, urls: list, mode: str, bitrate: str,
+                         prefix: str, settings: DownloadSettings):
         """
         Called from the quick-download methods.
-        Resolves URLs (showing the playlist dialog if needed) and starts _run_urls.
+        Resolves URLs and starts _run_urls.
         """
         self._status_async(T('status_urls_checking'), True)
         resolved = []
+        handled_channel = False
+        had_error = False
+        playlist_cache: dict[str, tuple[list, str]] = {}
 
         if len(urls) > 1:
             result = self._request_multiurl_popup(urls, mode, bitrate)
@@ -3445,7 +3492,10 @@ class DownloadMixin:
             p        = _parse_yt_url(urls[0])
             stored_list_id = pending.get('list_id')
 
-            url_belongs_to_playlist = (p['list_id'] == stored_list_id)
+            url_belongs_to_playlist = (
+                bool(stored_list_id and p['list_id'] == stored_list_id)
+                or bool(not stored_list_id and pending.get('url') == urls[0])
+            )
 
             if url_belongs_to_playlist:
                 entries  = pending['entries']
@@ -3455,7 +3505,8 @@ class DownloadMixin:
                     # Specific index → only this one video
                     single_url = _resolve_entry_from_playlist(entries, p) or urls[0]
                     self._status_async(T('status_video_from_playlist', idx=p['index']), True)
-                    self._run_urls([single_url], mode, bitrate, prefix, silent_errors=True)
+                    self._run_urls([single_url], mode, bitrate, prefix,
+                                   settings, silent_errors=True)
                 else:
                     # Playlist without index → all downloadable entries
                     downloadable = [e for e in entries if not _is_unavailable_entry(e)]
@@ -3465,7 +3516,8 @@ class DownloadMixin:
                         n_dl     = len(downloadable)
                         self._status_async(
                             T('status_playlist_loading_n', t=pl_title, n=n_dl, tot=n_total), True)
-                        self._run_urls(resolved, mode, bitrate, prefix, silent_errors=True)
+                        self._run_urls(resolved, mode, bitrate, prefix,
+                                       settings, silent_errors=True)
                     else:
                         self._status_async(T('status_playlist_none_downloadable'))
                 return
@@ -3475,7 +3527,10 @@ class DownloadMixin:
             p_url = _parse_yt_url(url)
 
             if p_url['is_video_in_playlist']:
-                pl_entries, pl_title = self._fetch_playlist_flat(p_url['list_id'])
+                list_id = p_url['list_id']
+                if list_id not in playlist_cache:
+                    playlist_cache[list_id] = self._fetch_playlist_flat(list_id, settings)
+                pl_entries, pl_title = playlist_cache[list_id]
                 if pl_entries and not self._pending_playlist:
                     self._pending_playlist = {
                         'entries': pl_entries,
@@ -3496,22 +3551,30 @@ class DownloadMixin:
             # through _run_urls individually (where hooks fire reliably).
             # A subfolder <channel name> is also created.
             if _is_channel_url(url):
+                if resolved:
+                    if self._run_urls(resolved, mode, bitrate, prefix,
+                                      settings, silent_errors=True):
+                        return
+                    resolved = []
                 ch_name = _channel_name_from_url(url)
                 self._status_async(T('status_channel_analyzing', n=ch_name), True)
                 try:
-                    opts_ch = self._base_opts()
+                    opts_ch = self._base_opts(settings)
                     opts_ch['extract_flat'] = True
                     opts_ch['noplaylist']   = False
                     with yt_dlp.YoutubeDL(opts_ch) as ydl:
                         ch_info = ydl.extract_info(url, download=False)
                 except Exception as e:
                     self._show_error_blocking('msg_channel_unavailable', u=url, e=e)
-                    return
+                    self._status_async(T('status_load_error'))
+                    had_error = True
+                    continue
 
                 flat = _deduplicate_entries(_flatten_channel_entries(ch_info))
                 downloadable = [e for e in flat if not _is_unavailable_entry(e)]
                 if not downloadable:
                     self._status_async(T('status_channel_none', n=ch_name))
+                    handled_channel = True
                     continue
 
                 ch_urls = [_entry_url(e) for e in downloadable]
@@ -3519,9 +3582,8 @@ class DownloadMixin:
                 self._status_async(T('status_channel_loading', nm=ch_name, n=n_dl), True)
 
                 # Unterordner anlegen: <Basispfad>/<Kanalname>
-                base_opts_ch, base_dest = self._build_opts_for_mode(mode, bitrate)
+                base_opts_ch, base_dest = self._build_opts_for_mode(mode, bitrate, settings)
                 ch_dest = os.path.join(base_dest, ch_name)
-                self._ensure_dir(ch_dest)
 
                 # Redirect outtmpl to the subfolder
                 old_outtmpl = base_opts_ch.get('outtmpl', '')
@@ -3533,51 +3595,33 @@ class DownloadMixin:
 
                 # Download directly (not via _run_urls with mode detection again,
                 # but using the already-adjusted opts block)
-                self._cancel_flag = False
-                self._pause_event.set()
-                self._set_download_active(True)
-                known = _scan_existing_stems(ch_dest)
-                done_ch = []
-                total_ch = len(ch_urls)
-                for i, v_url in enumerate(ch_urls):
-                    if self._check_pause_cancel():
-                        break
-                    item_opts = dict(base_opts_ch)
-                    item_opts['noplaylist'] = True
-                    item_opts = _resolve_outtmpl_unique(v_url, item_opts, known)
-                    item_opts, fp_ref = _collect_final_path(item_opts)
-                    item_opts['progress_hooks'] = list(item_opts.get('progress_hooks') or []) + [
-                        self._make_hook(f'{prefix} ({i+1}/{total_ch})', idx=i, total=total_ch)]
-                    self.root.after(0, lambda i=i, t=total_ch: self.status_var.set(
-                        T('status_download_progress', i=i+1, t=t)))
-                    try:
-                        with yt_dlp.YoutubeDL(item_opts) as ydl:
-                            info_dl = ydl.extract_info(v_url)
-                            done_ch.append(info_dl.get('title', v_url))
-                        _rename_after_download(fp_ref, known)
-                        self._maybe_embed_thumbnail(base_opts_ch, fp_ref[0])
-                    except Exception as e:
-                        if self._cancel_flag:
-                            break
-                        self.root.after(0, lambda u=v_url, err=str(e): self.status_var.set(
-                            T('status_skipped', u=u[:50])))
-                        continue
-                self._set_download_active(False)
+                done_ch, skipped_ch, cancelled = self._download_batch(
+                    ch_urls, base_opts_ch, ch_dest, prefix, settings,
+                    error_policy='skip')
+                handled_channel = True
                 n = len(done_ch)
                 if n:
-                    msg = T('msg_download_success', n=n, extra='') + T('msg_download_success_folder', folder=ch_dest)
-                    self.root.after(0, lambda: (
-                        self.set_status(T('status_download_done')),
+                    extra = T('msg_download_cancelled_hint') if cancelled else ''
+                    msg = T('msg_download_success', n=n, extra=extra)
+                    if skipped_ch:
+                        msg += T('msg_download_skipped_hint', n=len(skipped_ch))
+                    msg += T('msg_download_success_folder', folder=ch_dest)
+                    self._call_ui_sync(lambda: (
+                        self.set_status(T('status_download_cancelled') if cancelled
+                                        else T('status_download_done')),
                         self._reset_progress(),
                         messagebox.showinfo(T('title_success'), msg),
                         self._open_folder_if_wanted(ch_dest)))
                 else:
-                    self.root.after(0, lambda: (
-                        self.set_status(T('status_download_none')),
+                    self._call_ui(lambda: (
+                        self.set_status(T('status_download_cancelled') if cancelled
+                                        else T('status_download_none')),
                         self._reset_progress()))
-                return
+                if cancelled:
+                    return
+                continue
 
-            opts = self._base_opts()
+            opts = self._base_opts(settings)
             opts['extract_flat'] = True
             opts['noplaylist'] = 'watch?v=' in url or 'youtu.be/' in url
             try:
@@ -3585,7 +3629,9 @@ class DownloadMixin:
                     info = ydl.extract_info(url, download=False)
             except Exception as e:
                 self._show_error_blocking('msg_url_unavailable', u=url, e=e)
-                return
+                self._status_async(T('status_load_error'))
+                had_error = True
+                continue
 
             if info.get('_type') == 'playlist':
                 entries  = _deduplicate_entries(list(info.get('entries', [])))
@@ -3602,83 +3648,102 @@ class DownloadMixin:
                 resolved.append(url)
 
         if not resolved:
-            self._status_async(T('msg_no_urls_to_download'))
+            if not handled_channel and not had_error:
+                self._status_async(T('msg_no_urls_to_download'))
             return
 
-        self._run_urls(resolved, mode, bitrate, prefix, silent_errors=True)
+        self._run_urls(resolved, mode, bitrate, prefix,
+                       settings, silent_errors=True)
+
+    def _start_download_worker(self, target):
+        """Keep one download operation active and report unexpected failures."""
+        if not self._download_lock.acquire(blocking=False):
+            self.set_status(T('status_download_busy'))
+            return
+
+        def run():
+            try:
+                target()
+            except Exception as exc:
+                logger.exception('Download operation failed')
+                error = str(exc)
+                self._call_ui_sync(lambda: (
+                    self.set_status(T('status_download_error')),
+                    self._reset_progress(),
+                    messagebox.showerror(T('title_error'), T('msg_error_generic', e=error))))
+            finally:
+                self._download_lock.release()
+
+        Thread(target=run, daemon=True).start()
 
     def _quick_download(self, mode: str, bitrate: str, label: str):
         """Shared thread starter for all quick-download buttons."""
-        def t():
-            urls = self._get_urls()
-            if not urls:
-                messagebox.showwarning(T('title_error'), T('msg_no_url_entered'))
-                return
-            self._resolve_and_run(urls, mode, bitrate, label)
-        Thread(target=t, daemon=True).start()
+        urls = self._get_urls()
+        if not urls:
+            messagebox.showwarning(T('title_error'), T('msg_no_url_entered'))
+            return
+        settings = self._snapshot_settings()
+        self._start_download_worker(
+            lambda: self._resolve_and_run(urls, mode, bitrate, label, settings))
 
-    def quick_audio_mp3(self):       self._quick_download('audio_mp3',    '0', T('qd_loading_audio_mp3'))
+    def quick_audio_mp3(self):
+        self._quick_download('audio_mp3', '0', T('qd_loading_audio_mp3'))
 
-    def quick_audio_opus(self):      self._quick_download('audio_opus',   '0', T('qd_loading_audio_opus'))
+    def quick_audio_opus(self):
+        self._quick_download('audio_opus', '0', T('qd_loading_audio_opus'))
 
-    def quick_video_mp4_m4a(self):   self._quick_download('video_mp4_m4a','0', T('qd_loading_video_mp4_m4a'))
+    def quick_video_mp4_m4a(self):
+        self._quick_download('video_mp4_m4a', '0', T('qd_loading_video_mp4_m4a'))
 
-    def quick_video_mp4(self):       self._quick_download('video_mp4',    '0', T('qd_loading_video_mp4'))
+    def quick_video_mp4(self):
+        self._quick_download('video_mp4', '0', T('qd_loading_video_mp4'))
 
-    def quick_video_best(self):      self._quick_download('video_best',   '0', T('qd_loading_video_best'))
+    def quick_video_best(self):
+        self._quick_download('video_best', '0', T('qd_loading_video_best'))
 
     def download_custom(self):
-        def t():
-            urls  = self._get_urls()
-            v_lbl = self.clicked_stream_video.get()
-            a_lbl = self.clicked_stream_audio.get()
+        urls = self._get_urls()
+        if not urls:
+            messagebox.showwarning(T('title_error'), T('msg_no_url_entered'))
+            return
+        settings = self._snapshot_settings()
+        v_lbl = self.clicked_stream_video.get()
+        a_lbl = self.clicked_stream_audio.get()
+        skip_labels = _skip_labels()
+        no_v = v_lbl in skip_labels or self.ignore_video_var.get()
+        no_a = a_lbl in skip_labels or self.ignore_audio_var.get()
+        if no_v and no_a:
+            messagebox.showwarning(T('title_error'), T('msg_need_single_url_stream'))
+            return
+        vfmt = next((f['format_id'] for f in self._video_formats
+                     if not no_v and f['label'] == v_lbl), None)
+        afmt = next((f['format_id'] for f in self._audio_formats
+                     if not no_a and f['label'] == a_lbl), None)
+        if not vfmt and not afmt:
+            messagebox.showwarning(T('title_error'), T('msg_need_single_url_stream'))
+            return
+        fmt_str = f'{vfmt}+{afmt}' if vfmt and afmt else vfmt or afmt
+        dest = settings.video_path if vfmt else settings.audio_path
 
-            if not urls:
-                messagebox.showwarning(T('title_error'), T('msg_no_url_entered'))
-                return
-
-            skip_labels = _skip_labels()
-            no_v = v_lbl in skip_labels or self.ignore_video_var.get()
-            no_a = a_lbl in skip_labels or self.ignore_audio_var.get()
-
-            if no_v and no_a:
-                messagebox.showwarning(T('title_error'), T('msg_need_single_url_stream'))
-                return
-
-            vfmt = afmt = None
-            if not no_v:
-                for f in self._video_formats:
-                    if f['label'] == v_lbl:
-                        vfmt = f['format_id']; break
-            if not no_a:
-                for f in self._audio_formats:
-                    if f['label'] == a_lbl:
-                        afmt = f['format_id']; break
-
-            fmt_str = (f'{vfmt}+{afmt}' if vfmt and afmt
-                       else vfmt if vfmt else afmt)
-            dest = (self.video_path_var.get() if vfmt
-                    else self.audio_path_var.get())
-            self._ensure_dir(dest)
-
+        def worker():
             # Determine mode for _download_opts (video or audio)
             _custom_mode = 'video_mp4' if vfmt else 'audio_mp3'
-            opts = self._download_opts(_custom_mode)
+            opts = self._download_opts(_custom_mode, settings)
             opts.update({
                 'format': fmt_str,
                 'outtmpl': path.join(dest, '%(title)s.%(ext)s'),
             })
             if vfmt:
                 # Video format selection: Original | MP4 | MKV
-                vid_fmt_sel = self.video_format_var.get()
+                vid_fmt_sel = settings.video_format
                 if vid_fmt_sel == 'mkv':
                     opts['merge_output_format'] = 'mkv'
                 elif vid_fmt_sel == 'mp4':
                     opts['merge_output_format'] = 'mp4'
                 # 'original' → don't set merge_output_format
             if not vfmt:
-                audio_fmt = self.audio_format_var.get()
-                bitrate   = self.mp3_bitrate_var.get()
+                audio_fmt = settings.audio_format
+                bitrate   = settings.mp3_bitrate
                 if audio_fmt == 'mp3':
                     self._apply_audio_extract(opts, 'mp3', bitrate)
                 elif audio_fmt == 'opus':
@@ -3696,63 +3761,31 @@ class DownloadMixin:
                     opts.pop('_opus_embed_ffmpeg', None)
 
             self._status_async(T('status_download_running'), True)
-
-            known_names_custom = _scan_existing_stems(dest)
-            self._cancel_flag = False
-            self._pause_event.set()
-            self._set_download_active(True)
-
-            total = len(urls)
-            done  = []
-            for i, url in enumerate(urls):
-                if self._check_pause_cancel():
-                    break
-                item_opts = dict(opts)
-
-                # Resolve playlist index if needed
-                p_url = _parse_yt_url(url)
-                if p_url['is_video_in_playlist']:
-                    pl_entries = []
-                    pending = self._pending_playlist
-                    if pending and pending.get('list_id') == p_url['list_id']:
-                        pl_entries = pending.get('entries', [])
-                    if not pl_entries:
-                        pl_entries, _ = self._fetch_playlist_flat(p_url['list_id'])
-                    url = _resolve_entry_from_playlist(pl_entries, p_url) or url
-
-                if 'watch?v=' in url or 'youtu.be/' in url:
-                    item_opts['noplaylist'] = True
-
-                item_opts = _resolve_outtmpl_unique(url, item_opts, known_names_custom)
-                item_opts, final_path_ref = _collect_final_path(item_opts)
-                item_opts['progress_hooks'] = list(item_opts.get('progress_hooks') or []) + [
-                    self._make_hook(T('hook_loading_generic'), i, total)]
-                self.root.after(0, lambda i=i, t=total: self.status_var.set(
-                    T('status_download_progress', i=i+1, t=t) if t > 1
-                    else T('status_download_running')))
-                try:
-                    with yt_dlp.YoutubeDL(item_opts) as ydl:
-                        info = ydl.extract_info(url)
-                        done.append(info.get('title', url))
-                    _rename_after_download(final_path_ref, known_names_custom)
-                    self._maybe_embed_thumbnail(item_opts, final_path_ref[0])
-                except Exception as e:
-                    if self._cancel_flag:
-                        break
-                    messagebox.showerror(T('title_error'), T('msg_error_generic', e=e))
-            self._set_download_active(False)
+            done, skipped, cancelled = self._download_batch(
+                urls, opts, dest, T('hook_loading_generic'), settings,
+                error_policy='show', resolve_playlist_indices=True)
 
             if done:
                 n   = len(done)
                 extra = T('msg_download_success_single', title=done[0]) if n == 1 else ''
+                if cancelled:
+                    extra += T('msg_download_cancelled_hint')
                 msg = T('msg_download_success', n=n, extra=extra)
-                self.root.after(0, lambda: (
-                    self.set_status(T('status_download_done')),
+                if skipped:
+                    msg += T('msg_download_skipped_hint', n=len(skipped))
+                self._call_ui_sync(lambda: (
+                    self.set_status(T('status_download_cancelled') if cancelled
+                                    else T('status_download_done')),
                     self._reset_progress(),
                     messagebox.showinfo(T('title_success'), msg),
                     self._open_folder_if_wanted(dest)))
+            else:
+                self._call_ui(lambda: (
+                    self.set_status(T('status_download_cancelled') if cancelled
+                                    else T('status_download_none')),
+                    self._reset_progress()))
 
-        Thread(target=t, daemon=True).start()
+        self._start_download_worker(worker)
 
     def set_status(self, msg, show_progress=False):
         if msg != self._last_status_msg:
@@ -3766,12 +3799,12 @@ class DownloadMixin:
 
     def _status_async(self, msg, show_progress=False):
         """Schedules set_status() onto the GUI thread. Use this from worker
-        threads instead of self.root.after(0, lambda: self.set_status(...))
+        threads instead of self._call_ui(lambda: self.set_status(...))
         directly – same effect, less boilerplate at the call site."""
-        self.root.after(0, lambda: self.set_status(msg, show_progress))
+        self._call_ui(lambda: self.set_status(msg, show_progress))
 
     def _reset_progress(self):
-        self.root.after(0, lambda: (
+        self._call_ui(lambda: (
             self._progress_pct.set(0.0),
             self._pct_label.config(text='')))
 
@@ -3791,17 +3824,16 @@ class DownloadMixin:
                 self.status_var.set(status_msg)
                 self._last_status_msg = status_msg
 
-        self.root.after(0, _apply)
+        self._call_ui(_apply)
 
     def _set_download_active(self, active: bool):
         state = 'normal' if active else 'disabled'
         self._download_active = active
-        self.root.after(0, lambda: (
+        self._call_ui(lambda: (
             self._pause_btn.config(state=state, text=T('pause_btn')),
             self._cancel_btn.config(state=state)))
         if not active:
             self._pause_event.set()
-            self._cancel_flag = False
 
     def _toggle_pause(self):
         if not self._download_active:
@@ -3846,21 +3878,75 @@ class YouTubeDownloaderApp(
     attribute contracts together in the first place.
     """
 
+    def _call_ui(self, callback):
+        """Run a GUI action on the Tk thread without calling Tk from a worker."""
+        if threading.get_ident() == self._ui_thread_id:
+            return callback()
+        self._ui_queue.put(callback)
+
+    def _call_ui_sync(self, callback):
+        """Return a GUI action's result to a worker, including dialog results."""
+        if threading.get_ident() == self._ui_thread_id:
+            return callback()
+        finished = threading.Event()
+        outcome = {}
+
+        def run():
+            try:
+                outcome['result'] = callback()
+            except Exception as exc:
+                outcome['error'] = exc
+            finally:
+                finished.set()
+
+        self._ui_queue.put(run)
+        finished.wait()
+        if 'error' in outcome:
+            raise outcome['error']
+        return outcome.get('result')
+
+    def _drain_ui_queue(self):
+        # Schedule first so a modal dialog's nested event loop can still
+        # process queued GUI work while the dialog is open.
+        self.root.after(25, self._drain_ui_queue)
+        for _ in range(100):
+            try:
+                callback = self._ui_queue.get_nowait()
+            except queue.Empty:
+                break
+            try:
+                callback()
+            except Exception:
+                logger.exception('GUI action failed')
+
+    def _snapshot_settings(self) -> DownloadSettings:
+        """Capture Tk variables before starting a background operation."""
+        return DownloadSettings(
+            audio_path=self.audio_path_var.get(),
+            video_path=self.video_path_var.get(),
+            audio_format=self.audio_format_var.get(),
+            video_format=self.video_format_var.get(),
+            mp3_bitrate=self.mp3_bitrate_var.get(),
+            cookies_browser=self.cookies_browser_var.get(),
+            write_tags=self.write_tags_var.get(),
+            write_thumbnail=self.write_thumbnail_var.get(),
+        )
+
     def __init__(self, root):
         self.root = root
+        _setup_ffmpeg()
+        self._ui_thread_id = threading.get_ident()
+        self._ui_queue = queue.Queue()
         self.i18n = I18nRegistry()   # live text refresh for static widgets
         self.ui_width = 750
         self.root.geometry(f'{self.ui_width}x600')
         self.root.minsize(self.ui_width, 600)
 
-        icon_dir = path.dirname(path.abspath(__file__))
         try:
-            if IS_WINDOWS:
-                self.root.iconbitmap(path.join(icon_dir, 'yt_symbol_small.ico'))
-            else:
-                self.root.iconphoto(True, PhotoImage(file=path.join(icon_dir, 'yt_symbol_small.png')))
-        except Exception as e:
-            print(f'Warning: could not load window icon: {e}')
+            self.root.iconbitmap(path.join(
+                path.dirname(path.abspath(__file__)), 'yt_symbol_small.ico'))
+        except Exception:
+            pass
 
         # Variables
         self.language_var      = StringVar(value=LANG['code'])
@@ -3890,17 +3976,14 @@ class YouTubeDownloaderApp(
         self._last_progress_update = 0.0
         self._indeterminate_progress_value = 0.0
 
-        # Popup-Synchronisation (GUI-Thread ↔ Download-Thread)
         self._pending_playlist: dict | None = None
-        self._playlist_event:  threading.Event | None = None
-        self._playlist_result: dict | None = None
-        self._playlist_cancel: bool = False
 
         # Pause / Abbrechen
         self._pause_event:  threading.Event = threading.Event()
         self._pause_event.set()
         self._cancel_flag:  bool = False
         self._download_active: bool = False
+        self._download_lock = threading.Lock()
 
         parent_dir = path.dirname(path.abspath(__file__))
         self.audio_path_var.set(path.join(parent_dir, 'Downloads', 'audio'))
@@ -3908,7 +3991,8 @@ class YouTubeDownloaderApp(
 
         # ── Load configuration ──────────────────────────────────────────────
         self._cfg = _config_load()
-        LANG['code'] = self._cfg.get('language') or 'en'
+        configured_language = self._cfg.get('language')
+        LANG['code'] = configured_language if configured_language in LANGUAGES else 'en'
         self.language_var.set(LANG['code'])
         self._apply_config(self._cfg)
 
@@ -3916,6 +4000,7 @@ class YouTubeDownloaderApp(
         self.setup_styles()
         self._build_scrollable_shell()
         self.create_widgets()
+        self.root.after(25, self._drain_ui_queue)
 
 # ─────────────────────────────────────────────────────────────────────────────
 if __name__ == '__main__':

@@ -1,4 +1,4 @@
-# YouTube Downloader GUI v5.2
+# YouTube Downloader GUI v5.3.0
 
 A user-friendly graphical interface for downloading audio and video from YouTube links – with a modern design, playlist support, cover-art embedding, and flexible stream selection.
 
@@ -69,7 +69,7 @@ brew install ffmpeg python-tk node
 pip install "yt-dlp[default]" mutagen
 ```
 
-> **Note on `static-ffmpeg`:** Not needed on Linux/macOS and can be omitted. The script detects this automatically.
+> **Note on `static-ffmpeg`:** The Linux/macOS updater installs only `yt-dlp[default]` and `mutagen`; use the system `ffmpeg` and `ffprobe` binaries.
 
 > **Note on `pip install` errors:** On some systems (e.g. Debian/Ubuntu system Python, Homebrew Python on macOS) `pip` may refuse to install with an `externally-managed-environment` error (PEP 668). Either use the automatic update script below (it handles this automatically), or install into a virtual environment:
 > ```bash
@@ -86,7 +86,7 @@ pip install "yt-dlp[default]" mutagen
   chmod +x update_bibs_linux_macOS.sh
   ./update_bibs_linux_macOS.sh
   ```
-  Checks which packages are missing or outdated and installs/updates only what's needed. Automatically handles the `externally-managed-environment` (PEP 668) error mentioned above by retrying with `--break-system-packages`.
+  Checks which packages are missing or outdated and installs/updates only what is needed. If Python is externally managed (PEP 668), the Linux/macOS script creates `~/.venvs/yt-downloader`, installs both app packages there, and prints the command to start the GUI with that environment.
 
 ---
 
@@ -101,11 +101,19 @@ To reduce bot detection by YouTube, the GUI can read cookies directly from an in
 
 ## Starting the app
 
-```
+On Windows:
+
+```powershell
 python yt_downloader_gui.py
 ```
 
-Or double-click the file.
+On Linux/macOS:
+
+```bash
+python3 yt_downloader_gui.py
+```
+
+If the Linux/macOS updater created `~/.venvs/yt-downloader`, use the command printed at the end of its run (or run `~/.venvs/yt-downloader/bin/python yt_downloader_gui.py` from this directory).
 
 ---
 
