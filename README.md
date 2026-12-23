@@ -31,6 +31,12 @@ to use it (except the system components listed under [Requirements](#requirement
 - **Five languages** – English, German, Farsi/Persian, Chinese, Russian
 - **Light, dark or automatic theme**
 
+## New compared to version 5.3.0
+
+- New user interface built with Rust/Tauri
+- No Python or Node.js installation needed
+- Chinese and Russian added
+- Old settings files (`yt_d_config.txt`) can be imported
 
 ## Requirements
 
@@ -79,14 +85,11 @@ The builds are not signed with a publisher certificate. On first start:
 
 | Language | Manual |
 |---|---|
-| English | [Manual_en.html](Manual_en.html) |
-| Deutsch | [Handbuch_de.html](Handbuch_de.html) |
-| فارسی | [Rahnama_fa.html](Rahnama_fa.html) |
-| 中文 | [Shouce_zh.html](Shouce_zh.html) |
-| Русский | [Rukovodstvo_ru.html](Rukovodstvo_ru.html) |
-
-GitHub only shows the source of HTML files. Download or clone the repository and open the manual
-in a browser. Keep the `docs/` folder next to it.
+| English | [Manual_en.html](https://waldemar-koch-git.github.io/Youtube_Downloader/Manual_en.html) |
+| Deutsch | [Handbuch_de.html](https://waldemar-koch-git.github.io/Youtube_Downloader/Handbuch_de.html) |
+| فارسی | [Rahnama_fa.html](https://waldemar-koch-git.github.io/Youtube_Downloader/Rahnama_fa.html) |
+| 中文 | [Shouce_zh.html](https://waldemar-koch-git.github.io/Youtube_Downloader/Shouce_zh.html) |
+| Русский | [Rukovodstvo_ru.html](https://waldemar-koch-git.github.io/Youtube_Downloader/Rukovodstvo_ru.html) |
 
 ## Troubleshooting
 
