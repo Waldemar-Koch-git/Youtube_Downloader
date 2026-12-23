@@ -1,6 +1,6 @@
 # macOS
 
-User manual: [English](Manual_en.html) · [Deutsch](Handbuch_de.html) · [فارسی](Rahnama_fa.html) · [中文](Shouce_zh.html) · [Русский](Rukovodstvo_ru.html)
+User manual: [English](https://waldemar-koch-git.github.io/Youtube_Downloader/docs/Manual_en.html) · [Deutsch](https://waldemar-koch-git.github.io/Youtube_Downloader/docs/Handbuch_de.html) · [فارسی](https://waldemar-koch-git.github.io/Youtube_Downloader/docs/Rahnama_fa.html) · [中文](https://waldemar-koch-git.github.io/Youtube_Downloader/docs/Shouce_zh.html) · [Русский](https://waldemar-koch-git.github.io/Youtube_Downloader/docs/Rukovodstvo_ru.html)
 
 ## Requirements
 - macOS 13.5 or newer (because of Node 24)
