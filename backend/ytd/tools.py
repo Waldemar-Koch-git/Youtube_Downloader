@@ -12,6 +12,7 @@ _EXE = '.exe' if sys.platform == 'win32' else ''
 
 
 def tool(name: str):
+    """Path of a bundled tool, or None if it is missing."""
     file = paths.tools_dir() / (name + _EXE)
     return str(file) if file.is_file() else None
 
@@ -42,6 +43,7 @@ def ffmpeg_pair() -> tuple:
 
 
 def _dist(name: str) -> str:
+    """Version of an installed package, or '-'."""
     try:
         return metadata.version(name)
     except metadata.PackageNotFoundError:
@@ -49,6 +51,7 @@ def _dist(name: str) -> str:
 
 
 def _first_line(cmd) -> str:
+    """First output line of a command, or '-' if it fails."""
     try:
         flags = {'creationflags': subprocess.CREATE_NO_WINDOW} if _EXE else {}
         out = subprocess.run(cmd, capture_output=True, text=True, timeout=15,
@@ -59,6 +62,7 @@ def _first_line(cmd) -> str:
 
 
 def versions() -> dict:
+    """Versions of the app and its components for the GUI."""
     node, ffmpeg = tool('node'), ffmpeg_pair()[0]
     return {
         'app': VERSION,

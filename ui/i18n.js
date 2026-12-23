@@ -1,4 +1,6 @@
 'use strict';
+// UI texts per language (en, de, fa, zh, ru); English is the fallback.
+// Caution: scripts/gen_i18n.py would overwrite this file without zh and ru.
 const I18N = {
  "en": {
   "window_title": "YouTube Downloader v{v}  🎵 + 🎬",

@@ -19,7 +19,7 @@ The EXE is not signed. On the SmartScreen message: “More info”, “Run anywa
 ## Build
     setup.bat
     build.bat
-Result: `dist\YTDownloader-6.0.0-windows-x64.zip`
+Result: `dist\YTDownloader-6.0.1-windows-x64.zip`
 
 ## Notes
 - Old settings: put `yt_d_config.txt` next to the EXE (before the first start) or use

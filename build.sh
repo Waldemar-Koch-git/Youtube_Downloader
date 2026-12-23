@@ -7,6 +7,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")"
 . ./versions.env
 [ -x python/bin/python3 ] && [ -x tools/ffmpeg ] && [ -x tools/node ] || { echo "[ERROR] Run ./setup.sh first."; exit 1; }
 cargo build --release --locked --manifest-path src-tauri/Cargo.toml
+# Compiled Tauri shell
 bin=src-tauri/target/release/yt-downloader
 mkdir -p dist
 
@@ -19,6 +20,7 @@ copy_runtime() {  # $1 = destination folder
 }
 
 case "$(uname -s)" in
+# macOS: assemble, sign and zip the .app
 Darwin)
     arch=$(uname -m); [ "$arch" = x86_64 ] && arch=x64
     app="dist/YT Downloader.app"
@@ -38,6 +40,7 @@ Darwin)
     codesign --verify --strict "$app"
     ditto -c -k --keepParent "$app" "dist/YTDownloader-$APP_VERSION-macos-$arch.zip"
     ;;
+# Linux: AppImage or portable tar.gz
 Linux)
     if [ "${1:-}" = appimage ]; then
         tool="${APPIMAGETOOL:?Set APPIMAGETOOL to the appimagetool AppImage}"

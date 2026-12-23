@@ -9,6 +9,7 @@ _CHANNEL_MARKERS = ('/@', '/channel/', '/c/', '/user/')
 
 
 def video_id_of(text: str) -> str:
+    """Video ID of a YouTube URL; other text is returned unchanged."""
     if 'watch?v=' in text:
         return text.split('watch?v=')[1].split('&')[0]
     if 'youtu.be/' in text:
@@ -17,10 +18,12 @@ def video_id_of(text: str) -> str:
 
 
 def is_single_video(url: str) -> bool:
+    """Is this the URL of one video?"""
     return 'watch?v=' in url or 'youtu.be/' in url
 
 
 def parse(url: str) -> dict:
+    """Split a URL into video ID, list ID, index and type flags."""
     query = parse_qs(urlparse(url).query)
     video_id = video_id_of(url) if is_single_video(url) else None
     list_id = (query.get('list') or [None])[0]
@@ -36,11 +39,13 @@ def parse(url: str) -> dict:
 
 
 def is_channel(url: str) -> bool:
+    """Is this a channel URL?"""
     p = parse(url)
     return not (p['video_id'] or p['list_id']) and any(m in url.lower() for m in _CHANNEL_MARKERS)
 
 
 def channel_name(url: str) -> str:
+    """Channel name from the URL, usable as a folder name."""
     for marker in _CHANNEL_MARKERS:
         if marker in url:
             part = url.split(marker, 1)[1]
@@ -50,6 +55,7 @@ def channel_name(url: str) -> str:
 
 
 def entry_url(entry: dict) -> str:
+    """Video URL of a playlist entry."""
     url = entry.get('webpage_url') or entry.get('url') or ''
     if url.startswith('http'):
         return url
@@ -59,6 +65,7 @@ def entry_url(entry: dict) -> str:
 
 
 def deduplicate(entries: list) -> list:
+    """Remove empty and duplicate entries, keeping the order."""
     seen, unique = set(), []
     for entry in entries:
         if not entry:
@@ -72,6 +79,7 @@ def deduplicate(entries: list) -> list:
 
 
 def flatten_channel(info: dict) -> list:
+    """Flatten the nested entry lists of a channel."""
     result = []
     for entry in info.get('entries') or []:
         if entry is None:
@@ -97,6 +105,7 @@ def resolve_entry(entries: list, parsed: dict):
 
 
 def is_unavailable(entry: dict) -> bool:
+    """Is the entry deleted, private or otherwise unusable?"""
     title = (entry.get('title') or '').lower().strip()
     return (title in _UNAVAILABLE or not entry.get('id')
             or title.startswith(('[deleted', '[private', '[unavailable')))

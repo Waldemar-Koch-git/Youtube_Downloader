@@ -4,9 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>YouTube Downloader</title>
+<script src="theme.js"></script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<!-- Title, language, theme, update -->
 <header>
   <h1><img src="icon_hell.png" alt="YouTube Downloader" class="logo light"><img src="icon_dunkel.png" alt="YouTube Downloader" class="logo dark">
   <span id="appver"></span></h1>
@@ -20,6 +22,7 @@
 </header>
 
 <main>
+  <!-- URL input -->
   <section class="input">
     <label for="urls" data-t="url_frame_title"></label>
     <textarea id="urls" rows="4" dir="ltr" spellcheck="false" placeholder="https://www.youtube.com/watch?v=…"></textarea>
@@ -32,6 +35,7 @@
     <h2 id="videotitle" dir="auto"></h2>
   </section>
 
+  <!-- Quick download -->
   <details id="sec-qd" open>
     <summary data-t="sec_qd_title"></summary>
     <div class="quick">
@@ -45,6 +49,7 @@
     <p class="hint" data-t="qd_info2"></p>
   </details>
 
+  <!-- Playlist -->
   <details id="sec-pl">
     <summary data-t="sec_pl_title"></summary>
     <p id="plstatus" dir="auto"></p>
@@ -55,6 +60,7 @@
     <p class="hint" data-t="pl_hint"></p>
   </details>
 
+  <!-- Manual stream selection -->
   <details id="sec-adv">
     <summary data-t="sec_adv_title"></summary>
     <fieldset>
@@ -85,6 +91,7 @@
     <button id="custom" class="primary job" data-t="btn_download_custom"></button>
   </details>
 
+  <!-- Save options -->
   <details id="sec-so">
     <summary data-t="sec_so_title"></summary>
     <div class="path"><label for="audio_path" data-t="lbl_audio_path"></label><input id="audio_path" dir="ltr">
@@ -109,10 +116,12 @@
     </div>
   </details>
 
+  <!-- Log and version info -->
   <details id="sec-log"><summary data-t="sec_log"></summary><pre id="log" dir="ltr"></pre></details>
   <footer id="versions" dir="ltr"></footer>
 </main>
 
+<!-- Progress, status, pause/cancel -->
 <div class="transport">
   <div class="track" role="progressbar" aria-valuemin="0" aria-valuemax="100" id="track"><div id="fill"></div></div>
   <div class="row">
@@ -123,6 +132,7 @@
   </div>
 </div>
 
+<!-- Shared dialog, filled by main.js -->
 <dialog id="dlg"></dialog>
 <script src="i18n.js"></script>
 <script src="main.js"></script>

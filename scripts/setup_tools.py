@@ -20,6 +20,7 @@ VERSIONS = dict(line.split('=', 1) for line in
 
 
 def pip_install():
+    """Install the packages from requirements.txt."""
     subprocess.run([sys.executable, '-I', '-m', 'pip', 'install', '--upgrade',
                     '--only-binary=:all:', '--disable-pip-version-check',
                     '--no-warn-script-location', '-r', str(ROOT / 'requirements.txt')], check=True)
@@ -38,6 +39,7 @@ def ffmpeg():
 
 
 def fetch(url):
+    """Download a URL, verifying TLS with the certifi certificates."""
     import certifi   # installed by pip_install()
     context = ssl.create_default_context(cafile=certifi.where())
     with urllib.request.urlopen(url, context=context, timeout=120) as response:
@@ -45,6 +47,7 @@ def fetch(url):
 
 
 def node():
+    """Download Node.js in the version from versions.env and verify its checksum."""
     version = VERSIONS['NODE_VERSION']
     target = TOOLS / ('node' + EXE)
     if target.is_file():

@@ -1,1 +1,2 @@
-VERSION = '6.0.0'
+"""Backend package of the YouTube Downloader."""
+VERSION = '6.0.1'

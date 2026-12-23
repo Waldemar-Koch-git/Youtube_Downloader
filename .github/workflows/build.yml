@@ -1,3 +1,4 @@
+# Builds, tests and smoke-tests the packages for all platforms.
 name: Build
 on:
   push:

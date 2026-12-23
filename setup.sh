@@ -5,6 +5,7 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 . ./versions.env
 
+# Pick the Python build and checksum for this platform.
 case "$(uname -s)-$(uname -m)" in
     Linux-x86_64)  platform=linux_x64;   triple=x86_64-unknown-linux-gnu ;;
     Darwin-arm64)  platform=macos_arm64; triple=aarch64-apple-darwin ;;
@@ -12,6 +13,7 @@ case "$(uname -s)-$(uname -m)" in
     *) echo "[ERROR] Unsupported platform: $(uname -s) $(uname -m)"; exit 1 ;;
 esac
 
+# Download Python only if missing or of a different version.
 if [ ! -x python/bin/python3 ] || [ "$(python/bin/python3 -I -c 'import platform;print(platform.python_version())')" != "$PYTHON_VERSION" ]; then
     echo "[ACTION] Downloading Python $PYTHON_VERSION ($triple)..."
     archive="$(mktemp)"
@@ -25,4 +27,5 @@ if [ ! -x python/bin/python3 ] || [ "$(python/bin/python3 -I -c 'import platform
 fi
 echo "[OK] Portable Python ready"
 
+# Second stage: packages, FFmpeg, Node.js.
 exec python/bin/python3 -I -B scripts/setup_tools.py

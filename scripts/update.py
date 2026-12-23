@@ -5,6 +5,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'backend'))
 from ytd import updater  # noqa: E402
 
+# Activate first, so the list shows the versions actually in use.
 updater.activate()
 from importlib import metadata  # noqa: E402
 from ytd.control import Control  # noqa: E402

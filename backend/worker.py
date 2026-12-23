@@ -12,6 +12,7 @@ from ytd import protocol  # noqa: E402  (must run before anything prints)
 
 
 def main() -> None:
+    """Set up stdio and user packages, then run the command loop."""
     protocol.take_over_stdio()
     from ytd import paths, updater
     updater.activate()               # user-updated packages before "import yt_dlp"

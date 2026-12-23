@@ -1,4 +1,4 @@
-# YouTube Downloader 6.0.0
+# YouTube Downloader 6.0.1
 
 A desktop app for downloading audio and video from YouTube, with playlist and channel support,
 cover-art embedding and free stream selection. Rust/Tauri user interface, Python download logic

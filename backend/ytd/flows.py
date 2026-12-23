@@ -11,6 +11,7 @@ MODES = {m: T('mode_' + m) for m in
 
 
 def _message(title: str, *body, folder=None) -> None:
+    """Show a dialog with translatable title and body in the GUI."""
     emit('dialog', title=T(title), body=list(body), open_folder=folder)
 
 
@@ -23,9 +24,11 @@ class Flows:
 
     # ---- playlists -------------------------------------------------------
     def _extract(self, url, **extra):
+        """engine.extract() with the base options."""
         return engine.extract(url, options.base(self.cfg), self.control, **extra)
 
     def fetch_playlist(self, list_id):
+        """Return (entries, title); ([], "") if the playlist cannot be loaded."""
         try:
             info = self._extract(f'https://www.youtube.com/playlist?list={list_id}',
                                  extract_flat=True, noplaylist=False)
@@ -36,6 +39,7 @@ class Flows:
             return [], ''
 
     def playlist_entries(self, list_id):
+        """Entries of a playlist, from the pending one or the cache if possible."""
         pending = self.state.pending
         if pending and pending.get('list_id') == list_id and pending['entries']:
             return pending['entries']
@@ -45,6 +49,7 @@ class Flows:
         return cache[list_id]
 
     def _belongs(self, url) -> bool:
+        """Does the URL belong to the currently loaded playlist?"""
         pending = self.state.pending
         if not pending or not pending['entries']:
             return False
@@ -52,15 +57,18 @@ class Flows:
         return bool(list_id and pending.get('list_id') == list_id) or pending.get('url') == url
 
     def _set_pending(self, entries, title, url):
+        """Store a playlist as the currently loaded one, without a selection."""
         self.state.pending = {'entries': entries, 'title': title, 'url': url,
                               'list_id': urls.parse(url)['list_id'] if url else None,
                               'checked': None, 'result': None}
 
     def _ask_playlist(self, mode, bitrate):
+        """Open the selection dialog; return the choice, or None if aborted."""
         pending = self.state.pending
         stems = [(k, naming.scan_stems(self.cfg[k + '_path'])) for k in ('audio', 'video')]
 
         def downloaded(title):
+            """Folder kinds ('audio', 'video') that already contain this title."""
             safe = naming.safe_name((title or '').strip())
             return [kind for kind, names in stems
                     if any(n == safe or n.startswith(safe + ' (') for n in names)] if title else []
@@ -79,6 +87,7 @@ class Flows:
 
     # ---- analyze ---------------------------------------------------------
     def analyze(self, url_list):
+        """Show streams or playlist information for the first URL."""
         url, p = url_list[0], urls.parse(url_list[0])
         emit('status', msg=T('status_analyzing'), reset=True)
         if p['is_video_in_playlist']:
@@ -118,6 +127,7 @@ class Flows:
 
     # ---- playlist editor -------------------------------------------------
     def playlist_edit(self, url_list):
+        """Load the playlist if necessary and let the user select entries."""
         emit('pl_status', msg=T('pl_status_preparing'))
         url = url_list[0] if url_list else None
         pending = self.state.pending
@@ -169,6 +179,7 @@ class Flows:
 
     # ---- downloads -------------------------------------------------------
     def playlist_download(self, url_list):
+        """Download the selected entries of the loaded playlist."""
         pending = self.state.pending
         if not pending or not pending['entries'] or (url_list and not self._belongs(url_list[0])):
             return _message('title_no_playlist', T('msg_need_playlist_analyze'))
@@ -192,6 +203,7 @@ class Flows:
         return os.path.abspath(path) if path and os.path.isfile(path) else dest
 
     def _report(self, done, skipped, cancelled, dest, *tail):
+        """Show the final status and, if anything was loaded, a summary dialog."""
         emit('status', msg=T('status_download_cancelled' if cancelled else
                              'status_download_done' if done else 'status_download_none'))
         emit('progress', percent=0, label='')
@@ -205,6 +217,7 @@ class Flows:
                  folder=self._reveal_target(dest) if self.cfg['open_folder'] else None)
 
     def _run(self, url_list, mode, bitrate, prefix, policy='skip') -> bool:
+        """Download URLs in a quick mode; return True if cancelled."""
         emit('status', msg=T('status_download_starting', n=len(url_list)), reset=True)
         opts, dest = options.for_mode(mode, bitrate, self.cfg)
         done, skipped, cancelled = engine.batch(self, url_list, opts, dest, prefix, policy)
@@ -213,6 +226,7 @@ class Flows:
         return cancelled
 
     def quick(self, url_list, mode):
+        """Quick download of single videos, playlists and channels."""
         bitrate, prefix = '0', T('qd_loading_' + mode)
         emit('status', msg=T('status_urls_checking'), reset=True)
         if len(url_list) > 1:
@@ -300,6 +314,7 @@ class Flows:
             emit('status', msg=T('msg_no_urls_to_download'))
 
     def custom(self, url_list, video_id=None, audio_id=None):
+        """Download with the video/audio streams chosen by the user."""
         if not video_id and not audio_id:
             return _message('title_error', T('msg_need_single_url_stream'))
         opts, dest = options.custom(video_id, audio_id, self.cfg)
@@ -311,6 +326,7 @@ class Flows:
 
 
 def _formats(full: dict) -> tuple:
+    """Split the formats into video-only and audio-only lists, sorted by size."""
     video, audio = [], []
     for f in full.get('formats', []):
         vcodec, acodec = f.get('vcodec', 'none'), f.get('acodec', 'none')

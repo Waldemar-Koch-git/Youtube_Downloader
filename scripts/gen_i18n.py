@@ -1,6 +1,8 @@
 """One-time import of the v5 translations plus the v6 texts into ui/i18n.js."""
 import ast, json, sys
 
+# WARNING: only produces en, de and fa. Running it overwrites ui/i18n.js,
+# so the zh and ru tables in that file would be lost.
 NEW = {
  # key: (en, de, fa)
  'btn_update': ('⬇ Update packages', '⬇ Pakete aktualisieren', '⬇ به‌روزرسانی بسته‌ها'),
@@ -28,6 +30,7 @@ NEW = {
  'btn_force_stop': ('✕ Force stop', '✕ Sofort beenden', '✕ توقف اجباری'),
 }
 
+# Read the _EN/_DE/_FA dicts from the v5 source (without executing it).
 src = sys.argv[1]
 tables = {}
 for node in ast.parse(open(src, encoding='utf-8').read()).body:

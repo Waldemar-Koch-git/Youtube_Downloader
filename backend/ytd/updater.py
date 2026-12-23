@@ -14,10 +14,12 @@ _TAG = f'py{sys.version_info.major}{sys.version_info.minor}-'
 
 
 def _root():
+    """Folder holding the updated package sets."""
     return paths.data_dir() / 'packages'
 
 
 def current():
+    """Active package folder for this Python version, or None."""
     try:
         name = (_root() / 'current.txt').read_text(encoding='utf-8').strip()
     except OSError:
@@ -27,6 +29,7 @@ def current():
 
 
 def _version_in(search_path, name='yt-dlp') -> tuple:
+    """Version of a package on the search path as a tuple, () if absent."""
     for dist in metadata.distributions(name=name, path=search_path):
         return tuple(int(n) for n in re.findall(r'\d+', dist.version))
     return ()
@@ -40,6 +43,7 @@ def activate() -> None:
 
 
 def reset() -> None:
+    """Go back to the bundled packages."""
     try:
         (_root() / 'current.txt').unlink()
     except OSError:
@@ -48,6 +52,7 @@ def reset() -> None:
 
 
 def cleanup() -> None:
+    """Delete all package folders except the active one."""
     keep = current()
     if _root().is_dir():
         for folder in _root().iterdir():
@@ -57,10 +62,12 @@ def cleanup() -> None:
 
 
 def _python(*args):
+    """Command line for the current interpreter in isolated mode."""
     return [sys.executable, '-I', '-B', '-X', 'utf8', *args]
 
 
 def _installed(search_path) -> dict:
+    """Versions of the relevant packages on the search path."""
     found = {}
     for package in PACKAGES + ('yt-dlp-ejs',):
         name = package.split('[')[0]

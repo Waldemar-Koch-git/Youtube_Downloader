@@ -3,6 +3,7 @@ from . import naming, tools
 
 
 def base(cfg: dict) -> dict:
+    """Options every yt-dlp call needs (FFmpeg, Node.js, browser cookies)."""
     opts = {'ffmpeg_location': tools.ffmpeg_pair()[0], 'quiet': False,
             'no_warnings': False, 'socket_timeout': 20, 'color': 'never'}
     node = tools.tool('node')
@@ -32,6 +33,7 @@ def download(mode: str, cfg: dict) -> dict:
 
 
 def audio_extract(opts: dict, codec: str, quality: str) -> dict:
+    """Add audio extraction to opts (codec, quality) as the first post-processor."""
     drop = {'FFmpegExtractAudio'} | ({'EmbedThumbnail'} if codec == 'opus' else set())
     opts['postprocessors'] = [{
         'key': 'FFmpegExtractAudio', 'preferredcodec': codec, 'preferredquality': quality,
@@ -52,6 +54,7 @@ _VIDEO_FORMATS = {
 
 
 def for_mode(mode: str, bitrate: str, cfg: dict) -> tuple:
+    """Return (options, target folder) for one of the quick download modes."""
     opts = download(mode, cfg)
     if mode.startswith('audio'):
         dest = cfg['audio_path']
@@ -75,6 +78,7 @@ def for_mode(mode: str, bitrate: str, cfg: dict) -> tuple:
 
 
 def custom(video_id, audio_id, cfg: dict) -> tuple:
+    """Return (options, target folder) for manually chosen stream IDs."""
     opts = download('video_mp4' if video_id else 'audio_mp3', cfg)
     opts['format'] = f'{video_id}+{audio_id}' if video_id and audio_id else video_id or audio_id
     dest = cfg['video_path'] if video_id else cfg['audio_path']

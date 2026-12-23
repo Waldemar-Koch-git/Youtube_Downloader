@@ -12,6 +12,7 @@ log = logging.getLogger(__name__)
 
 
 def extract(url: str, opts: dict, control, **extra) -> dict:
+    """Fetch the metadata of a URL without downloading it."""
     control.check()
     with yt_dlp.YoutubeDL({**opts, **extra}) as ydl:
         info = ydl.extract_info(url, download=False)
@@ -49,9 +50,11 @@ def _with_unique_name(url: str, opts: dict, dest: str, known: set, control) -> d
 
 
 def _hooks(control, result: list, prefix, index: int, total: int):
+    """Create the yt-dlp hooks; result[0] receives the path of the output file."""
     last = [0.0]
 
     def progress(d):
+        """Report progress, at most every 0.15 s while downloading."""
         control.check()
         if d['status'] == 'finished':
             result[0] = result[0] or d.get('filename') or d.get('tmpfilename')
@@ -73,6 +76,7 @@ def _hooks(control, result: list, prefix, index: int, total: int):
             emit('progress', percent=None, status=status)
 
     def post(d):
+        """Remember the file path after each post-processing step."""
         control.check()
         path = (d.get('info_dict') or {}).get('filepath')
         if d.get('status') == 'finished' and path:
@@ -82,6 +86,7 @@ def _hooks(control, result: list, prefix, index: int, total: int):
 
 
 def _embed(opts: dict, path: str, control) -> None:
+    """Embed the cover ourselves if options.py marked this file type."""
     ext = os.path.splitext(path)[1].lower()
     key = {'.opus': '_opus_embed_ffmpeg', '.mp3': '_mp3_embed_ffmpeg'}.get(ext, '_video_embed_ffmpeg')
     if opts.get(key):
@@ -94,6 +99,7 @@ _TRANSIENT = ('Requested format is not available', 'WinError 145')
 
 
 def _download(url: str, opts: dict, control) -> dict:
+    """Download one URL; transient errors get a second attempt."""
     for attempt in (1, 2):
         try:
             with yt_dlp.YoutubeDL(opts) as ydl:

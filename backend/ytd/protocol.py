@@ -26,6 +26,7 @@ def take_over_stdio() -> None:
 
 
 def emit(event: str, **data) -> None:
+    """Send one event to the GUI (thread-safe)."""
     line = json.dumps({'event': event, **data}, ensure_ascii=False, default=str)
     with _lock:
         _out.write(line + '\n')
@@ -33,6 +34,7 @@ def emit(event: str, **data) -> None:
 
 
 def lines():
+    """Yield the commands from the GUI, one JSON object per line."""
     for raw in _in:
         raw = raw.strip()
         if not raw:

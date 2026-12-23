@@ -1,5 +1,6 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
+rem Updates the Python packages (command line version of the update button).
 cd /d "%~dp0"
 echo.
 echo ========================================

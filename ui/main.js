@@ -1,4 +1,5 @@
 'use strict';
+// Frontend logic: renders backend events and sends the user's commands.
 const tauri = window.__TAURI__;
 const { invoke } = tauri.core;
 const $ = (s) => document.querySelector(s);
@@ -8,6 +9,7 @@ const BITRATES = ['320', '256', '192', '160', '128', '96', '64'];
 const CHECKS = ['open_folder', 'write_tags', 'write_thumbnail'];
 const FIELDS = ['audio_path', 'video_path', 'mp3_bitrate', 'cookies_browser'];
 
+// Everything needed to redraw the texts, e.g. after a language change.
 const state = {
   lang: 'en', cfg: {}, status: { key: 'status_ready' }, title: null, plStatus: { key: 'pl_status_none' },
   streams: { v: null, a: null, placeholder: 'ph_analyse' }, busy: {}, paused: false, cancelling: false,
@@ -15,6 +17,7 @@ const state = {
 };
 
 /* ---------- translation ---------- */
+// Translate a text: string, list, or {key, params} (may be nested).
 function tr(x) {
   if (x == null) return '';
   if (Array.isArray(x)) return x.map(tr).join('');
@@ -23,8 +26,10 @@ function tr(x) {
   return text.replace(/\{(\w+)\}/g, (m, name) =>
     (x.params && name in x.params ? tr(x.params[name]) : m));
 }
+// Shortcut: translate by key.
 const t = (key, params) => tr({ key, params });
 
+// Redraw all translatable parts of the page.
 function render() {
   document.documentElement.lang = state.lang;
   document.documentElement.dir = state.lang === 'fa' ? 'rtl' : 'ltr';
@@ -38,6 +43,7 @@ function render() {
   $('#cancel').textContent = t(state.cancelling ? 'btn_force_stop' : 'cancel_btn');
 }
 
+// Fill a stream dropdown and keep the previous choice if possible.
 function fillStream(select, list, noneKey) {
   const previous = select.value;
   const options = list
@@ -47,8 +53,10 @@ function fillStream(select, list, noneKey) {
   if (options.some((o) => o.value === previous)) select.value = previous;
 }
 
+// Show a new status line.
 const setStatus = (msg) => { state.status = msg; $('#status').textContent = tr(msg); };
 
+// Update the progress bar; percent === null means "duration unknown".
 function setProgress(percent, label) {
   $('#track').classList.toggle('busy', percent === null);
   if (percent !== null) {
@@ -59,11 +67,13 @@ function setProgress(percent, label) {
 }
 
 /* ---------- backend ---------- */
+// Send one command to the backend.
 function send(cmd, data = {}) {
   return invoke('send', { line: JSON.stringify({ cmd, ...data }) })
     .catch((e) => notify('title_error', [t('msg_backend_stopped', { e: String(e) })]));
 }
 
+// (Re)start the Python process and initialise it.
 async function startBackend() {
   state.stderr = [];
   dialogs.length = 0;
@@ -76,8 +86,10 @@ async function startBackend() {
   }
 }
 
+// The URLs entered in the text box.
 const urls = () => $('#urls').value.split(/\r?\n/).map((l) => l.trim()).filter((l) => l.startsWith('http'));
 
+// One handler per backend event.
 const events = {
   ready({ config, platform }) {
     state.cfg = config;
@@ -142,6 +154,7 @@ const events = {
   fatal({ error }) { notify('title_error', [error]); },
 };
 
+// Append to the log box, keeping the last 20,000 characters.
 function log(line) {
   const box = $('#log');
   box.textContent = `${box.textContent}${line}\n`.slice(-20000);
@@ -150,10 +163,12 @@ function log(line) {
 
 /* ---------- dialogs: one at a time ---------- */
 const dialogs = [];
+// Queue a dialog; build(dlg, done) fills it and returns the Escape action.
 function showDialog(build) {
   dialogs.push(build);
   if (dialogs.length === 1) nextDialog();
 }
+// Show the first queued dialog.
 function nextDialog() {
   const dlg = $('#dlg');
   dlg.replaceChildren();
@@ -172,14 +187,17 @@ function nextDialog() {
 }
 
 // Titles and messages can contain text from the internet: textContent only.
+// Create a DOM element with properties and children.
 function el(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props);
   node.append(...children);
   return node;
 }
+// Translated button.
 const button = (key, onclick, className = '') => el('button', { textContent: t(key), onclick, className });
 const actions = (...buttons) => el('div', { className: 'row actions' }, ...buttons);
 
+// Message with OK button; "first" discards the queued dialogs.
 function notify(titleKey, body, after, first) {
   const build = (dlg, done) => {
     dlg.append(el('h3', { textContent: t(titleKey) }),
@@ -191,6 +209,7 @@ function notify(titleKey, body, after, first) {
   showDialog(build);
 }
 
+// After a failed download: continue or stop?
 function askContinue({ url, error }, reply) {
   showDialog((dlg, done) => {
     dlg.append(el('h3', { textContent: t('title_error') }),
@@ -201,6 +220,7 @@ function askContinue({ url, error }, reply) {
   });
 }
 
+// Mode and bitrate selection; bitrate '0' means maximum.
 function settingsBox(mode, bitrate, useMax) {
   const modeSelect = el('select', {}, ...MODES.map((m) => new Option(t(`mode_${m}`), m)));
   modeSelect.value = mode;
@@ -222,6 +242,7 @@ function settingsBox(mode, bitrate, useMax) {
   return { node, values: () => ({ mode: modeSelect.value, bitrate: kind.value === 'max' ? '0' : rate.value }) };
 }
 
+// Searchable checkbox list with select all / none / invert.
 function selection(rows) {
   const list = el('div', { className: 'list' });
   const items = rows.map((r) => {
@@ -255,6 +276,7 @@ function selection(rows) {
   };
 }
 
+// Dialog for choosing playlist entries.
 function askPlaylist(m, reply) {
   showDialog((dlg, done) => {
     const rows = m.entries.map((e, i) => {
@@ -289,6 +311,7 @@ function askPlaylist(m, reply) {
   });
 }
 
+// Dialog shown for a quick download of several URLs.
 function askMultiUrl(m, reply) {
   showDialog((dlg, done) => {
     const sel = selection(m.urls.map((u) => ({ text: u, checked: true })));
@@ -308,21 +331,22 @@ function askMultiUrl(m, reply) {
 }
 
 /* ---------- user actions ---------- */
+// Open a folder or reveal a file in the file manager.
 const openFolder = (path) => invoke('open_folder', { path })
   .catch(() => notify('title_cannot_open', [{ key: 'msg_no_file_manager' }]));
 
+// Keep changed settings and pass them to the backend.
 function saveConfig(values) {
   Object.assign(state.cfg, values);
   return send('config', { values });
 }
-function applyTheme() {
-  const theme = $('#theme').value;
-  if (theme === 'auto') delete document.documentElement.dataset.theme;
-  else document.documentElement.dataset.theme = theme;
-}
+// Apply the theme chosen in the dropdown.
+const applyTheme = () => setTheme($('#theme').value);
+// The bitrate choice is only relevant for MP3.
 function toggleBitrate() {
   $('#bitratebox').hidden = $('input[name=audio_format]:checked')?.value !== 'mp3';
 }
+// Open the sections that fit the entered URL.
 function openSectionsForUrls() {
   const list = urls();
   if (list.length > 1) $('#sec-pl').open = true;
@@ -332,11 +356,13 @@ function openSectionsForUrls() {
   if (video) $('#sec-adv').open = true;
   if (playlist) $('#sec-pl').open = true;
 }
+// Send a command with the URLs, or complain if there are none.
 function needUrls(cmd, data, message = 'msg_no_url_entered') {
   if (!urls().length) return notify('title_error', [{ key: message }]);
   return send(cmd, { urls: urls(), ...data });
 }
 
+// Connect all controls with their actions.
 function wire() {
   $('#urls').oninput = openSectionsForUrls;
   $('#paste').onclick = async () => {
@@ -419,6 +445,7 @@ function wire() {
   });
 }
 
+// Register the backend listeners and start the backend.
 async function main() {
   wire();
   render();

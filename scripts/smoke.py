@@ -8,6 +8,7 @@ import sys
 import tempfile
 
 root = os.path.abspath(sys.argv[1])
+# Temporary data folder, so no user settings are touched.
 with tempfile.TemporaryDirectory() as data:
     proc = subprocess.Popen(
         [sys.executable, '-I', '-B', '-u', '-X', 'utf8', os.path.join(root, 'backend', 'worker.py')],

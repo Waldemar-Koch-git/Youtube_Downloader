@@ -1,3 +1,4 @@
+/* Colours: light theme (default) */
 :root {
   --bg: #eef0f4; --surface: #fff; --ink: #191c24; --muted: #5d6474; --line: #d5d9e2;
   --accent: #2b55d9; --audio: #7a3fb8; --video: #14705f; --bad: #c0262d; --done: #2b55d9;
@@ -5,6 +6,7 @@
   --logo-light: block; --logo-dark: none;
   color-scheme: light;
 }
+/* Dark theme following the system */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg: #000; --surface: #0f1013; --ink: #e8eaf0; --muted: #9da4b5; --line: #2e323c;
@@ -13,12 +15,14 @@
   --logo-light: none; --logo-dark: block;
   }
 }
+/* Dark theme chosen explicitly (same values as above) */
 :root[data-theme="dark"] {
   --bg: #000; --surface: #0f1013; --ink: #e8eaf0; --muted: #9da4b5; --line: #2e323c;
   --accent: #7d9bff; --audio: #c495f0; --video: #5cc9b0; --bad: #ff7b7f; --done: #7d9bff; color-scheme: dark;
   --cat-qd: #93b4ff; --cat-pl: #c4a6ff; --cat-adv: #5ed3b8; --cat-so: #f5c06a; --cat-log: #b4bccd; --cat-ink: #15171d;
   --logo-light: none; --logo-dark: block;
 }
+/* Page layout and header */
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
 body { display: flex; flex-direction: column; background: var(--bg); color: var(--ink);
@@ -34,6 +38,7 @@ main { flex: 1; overflow: auto; padding: 0 20px 16px; }
 h2 { font-size: 16px; margin: 14px 0 18px; padding: 12px 16px; text-align: center; overflow-wrap: anywhere;
   border: 2px solid var(--bad); border-radius: 8px; }
 h2:empty { display: none; }
+/* Form controls */
 button, select, input, textarea { font: inherit; color: inherit; }
 button, select, input:not([type=checkbox]):not([type=radio]), textarea {
   background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; }
@@ -45,6 +50,7 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 textarea { width: 100%; resize: vertical; margin-top: 4px; }
 .row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 8px 0; }
 .hint { color: var(--muted); font-size: 12.5px; margin: 6px 0; white-space: pre-line; max-width: 80ch; }
+/* Collapsible sections, one colour each */
 details { border: 2px solid var(--cat); border-radius: 8px; padding: 0 12px; margin-bottom: 10px; }
 details[open] { padding-bottom: 10px; }
 summary { font-size: 15px; font-weight: 600; cursor: pointer; padding: 8px 0; }
@@ -53,11 +59,13 @@ summary { font-size: 15px; font-weight: 600; cursor: pointer; padding: 8px 0; }
 #sec-adv { --cat: var(--cat-adv); }
 #sec-so { --cat: var(--cat-so); }
 #sec-log { --cat: var(--cat-log); }
+/* Quick download buttons */
 .quick { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 10px; }
 .quick button { white-space: pre-line; padding: 14px 4px; font-weight: 600; border-bottom-width: 4px; }
 .quick .audio { border-bottom-color: var(--audio); }
 .quick .video { border-bottom-color: var(--video); }
 @media (max-width: 620px) { .quick { grid-template-columns: repeat(2, 1fr); } }
+/* Fieldsets, paths, log, footer */
 fieldset { border: 1px solid var(--line); border-radius: 8px; margin: 10px 0; }
 fieldset > select { width: 100%; }
 label { display: inline-flex; gap: 5px; align-items: center; }
@@ -68,6 +76,7 @@ label { display: inline-flex; gap: 5px; align-items: center; }
 .checks { display: flex; flex-direction: column; gap: 4px; }
 #log { max-height: 200px; overflow: auto; white-space: pre-wrap; font-size: 12px; color: var(--muted); }
 footer { color: var(--muted); font-size: 12px; padding-top: 8px; border-top: 1px solid var(--line); }
+/* Bottom bar: progress, status, pause/cancel */
 .transport { background: var(--surface); border-top: 1px solid var(--line); }
 .track { height: 6px; background: var(--line); overflow: hidden; }
 #fill { height: 100%; width: 0; background: var(--accent); transition: width .15s linear; }
@@ -77,6 +86,7 @@ footer { color: var(--muted); font-size: 12px; padding-top: 8px; border-top: 1px
 .transport .row { margin: 0; padding: 10px 20px; flex-wrap: nowrap; }
 #status { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 #pct { font-variant-numeric: tabular-nums; }
+/* Dialogs and selection list */
 dialog { background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 10px;
   width: min(720px, 94vw); max-height: 90vh; padding: 18px; }
 dialog[open] { display: flex; flex-direction: column; gap: 8px; }

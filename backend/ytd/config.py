@@ -21,10 +21,12 @@ SCHEMA = {
 
 
 def config_file():
+    """Path of the settings file in the data folder."""
     return paths.data_dir() / 'yt_d_config.txt'
 
 
 def _read(file) -> dict:
+    """Parse a settings file; unknown keys and invalid booleans are skipped."""
     result = {}
     try:
         with open(file, 'r', encoding='utf-8-sig') as fh:
@@ -49,6 +51,7 @@ def _read(file) -> dict:
 
 
 def _with_defaults(values: dict) -> dict:
+    """Complete the values with defaults and migrate old entries."""
     cfg = {key: default for key, (_, default) in SCHEMA.items()}
     cfg.update(values)
     cfg['audio_path'] = cfg['audio_path'] or paths.default_download_dir('audio')
@@ -59,6 +62,7 @@ def _with_defaults(values: dict) -> dict:
 
 
 def load() -> dict:
+    """Load the settings, importing a file next to the app on first start."""
     file = config_file()
     legacy = paths.app_root() / 'yt_d_config.txt'
     if not file.exists() and legacy.is_file():
@@ -70,6 +74,7 @@ def load() -> dict:
 
 
 def import_file(source: str) -> dict:
+    """Take over the settings from another file and save them."""
     values = _read(source)
     if not values:
         raise ValueError(f'No settings found in {source}')
@@ -79,6 +84,7 @@ def import_file(source: str) -> dict:
 
 
 def save(cfg: dict) -> None:
+    """Write the settings atomically; errors are only logged."""
     lines = ['# YouTube Downloader - configuration file',
              '# Format:  key = value     Boolean values: true / false', '']
     for key, (typ, default) in SCHEMA.items():

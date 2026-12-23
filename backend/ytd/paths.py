@@ -7,11 +7,13 @@ from pathlib import Path
 
 
 def app_root() -> Path:
+    """Folder of the application (YTD_APP_ROOT overrides it)."""
     env = os.environ.get('YTD_APP_ROOT')
     return Path(env) if env else Path(__file__).resolve().parents[2]
 
 
 def _writable(folder: Path) -> bool:
+    """Create the folder if needed and test whether files can be written."""
     try:
         folder.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryFile(dir=folder):
@@ -21,6 +23,7 @@ def _writable(folder: Path) -> bool:
 
 
 def _os_data_dir() -> Path:
+    """Per-user data folder of the operating system."""
     home = Path.home()
     if sys.platform == 'win32':
         return Path(os.environ.get('LOCALAPPDATA') or home / 'AppData' / 'Local') / 'YTDownloader'
@@ -43,16 +46,19 @@ def _layout() -> tuple:
 
 
 def data_dir() -> Path:
+    """Folder for settings and updated packages; created if missing."""
     folder = _layout()[0]
     folder.mkdir(parents=True, exist_ok=True)
     return folder
 
 
 def default_download_dir(kind: str) -> str:
+    """Default target folder; kind is 'audio' or 'video'."""
     base = app_root() if _layout()[1] else Path.home()
     sub = Path('Downloads') if _layout()[1] else Path('Downloads') / 'YTDownloader'
     return str(base / sub / kind)
 
 
 def tools_dir() -> Path:
+    """Folder with the bundled FFmpeg and Node.js."""
     return app_root() / 'tools'

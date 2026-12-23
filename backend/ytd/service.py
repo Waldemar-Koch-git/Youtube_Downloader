@@ -16,6 +16,7 @@ _LANES = {'quick': 'download', 'custom': 'download', 'playlist_download': 'downl
 
 
 class State:
+    """Data shared by all jobs."""
     def __init__(self):
         self.cfg = config.load()
         self.pending = None          # loaded playlist and its selection
@@ -23,6 +24,7 @@ class State:
 
 
 class Service:
+    """Receives commands and runs the jobs in threads, one per lane."""
     def __init__(self):
         logging.basicConfig(level=logging.INFO, format='%(levelname)s %(name)s: %(message)s',
                             stream=sys.stderr)
@@ -34,6 +36,7 @@ class Service:
         updater.cleanup()
 
     def run(self):
+        """Handle commands until shutdown or end of input, then cancel all jobs."""
         for message in protocol.lines():
             try:
                 self.handle(message)
@@ -46,6 +49,7 @@ class Service:
 
     # ---- commands --------------------------------------------------------
     def handle(self, m):
+        """Execute a short command directly or start a job for it."""
         cmd = m.get('cmd')
         if cmd == 'init':
             emit('ready', config=self.state.cfg, platform=sys.platform)
@@ -80,6 +84,7 @@ class Service:
             self.start(cmd, m)
 
     def cancel(self):
+        """Cancel all jobs and release threads waiting for a dialog answer."""
         for job in list(self.jobs.values()):
             job.cancel()
         for ask_id, (answers, _) in list(self.asks.items()):
@@ -87,9 +92,11 @@ class Service:
             answers.put(None)
 
     def busy(self):
+        """Tell the GUI which lanes are occupied."""
         emit('busy', **{lane: lane in self.jobs for lane in ('download', 'info', 'update')})
 
     def start(self, cmd, m):
+        """Start a job thread unless its lane is blocked."""
         lane = _LANES[cmd]
         with self.lock:
             # An update replaces packages, so it needs the backend to itself.
@@ -100,7 +107,9 @@ class Service:
         threading.Thread(target=self.work, args=(cmd, lane, m, job), daemon=True).start()
 
     def ask_for(self, job):
+        """Create the ask() function of a job."""
         def ask(kind, **data):
+            """Show a dialog in the GUI and block until the reply arrives."""
             job.check()
             ask_id, answers = next(self.ids), queue.Queue()
             self.asks[ask_id] = (answers, job)
@@ -111,6 +120,7 @@ class Service:
         return ask
 
     def work(self, cmd, lane, m, job):
+        """Thread body: run one job and report errors or cancellation."""
         job.bind()
         try:
             if cmd == 'update':
@@ -139,6 +149,7 @@ class Service:
             self.busy()
 
     def update(self, job):
+        """Update the packages and report the result."""
         emit('status', msg=T('status_updating'), reset=True)
         if updater.update(job, lambda line: emit('log', line=line)):
             emit('status', msg=T('status_update_done'))

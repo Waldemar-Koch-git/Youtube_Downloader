@@ -8,6 +8,7 @@ _SOURCES = ('.webp', '.jpg', '.jpeg', '.png')
 
 
 def _remove(path: str) -> None:
+    """Delete a file if it exists; failures are only logged."""
     try:
         if os.path.isfile(path):
             os.remove(path)
@@ -16,6 +17,7 @@ def _remove(path: str) -> None:
 
 
 def embed_thumbnail(media: str, ffmpeg: str, control) -> None:
+    """Embed the thumbnail lying next to a media file, then delete it."""
     if not media or not os.path.isfile(media):
         return
     stem, ext = os.path.splitext(media)

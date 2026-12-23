@@ -11,10 +11,12 @@ _NO_WINDOW = {'creationflags': subprocess.CREATE_NO_WINDOW} if sys.platform == '
 
 
 class Cancelled(yt_dlp.utils.DownloadCancelled):
+    """Raised inside a job after the user has cancelled it."""
     msg = 'Download cancelled'
 
 
 class Control:
+    """Pause and cancel switch of one job."""
     def __init__(self):
         self.cancelled = threading.Event()
         self.resumed = threading.Event()
@@ -22,9 +24,11 @@ class Control:
         self._procs = weakref.WeakSet()
 
     def bind(self) -> None:
+        """Attach this object to the current thread (used by the yt-dlp hook)."""
         _current.control = self
 
     def cancel(self) -> None:
+        """Cancel the job, wake it if paused and kill its processes."""
         self.cancelled.set()
         self.resumed.set()
         for proc in list(self._procs):
@@ -41,16 +45,19 @@ class Control:
             raise Cancelled()
 
     def track(self, proc) -> None:
+        """Remember a child process so that cancel() can kill it."""
         self._procs.add(proc)
         if self.cancelled.is_set():
             proc.kill()
 
     def popen(self, cmd, **kwargs):
+        """Like subprocess.Popen, without a console window and tracked."""
         proc = subprocess.Popen(cmd, **_NO_WINDOW, **kwargs)
         self.track(proc)
         return proc
 
     def run(self, cmd) -> None:
+        """Run a command silently; raise if it fails or the job is cancelled."""
         proc = self.popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                           stderr=subprocess.DEVNULL)
         if proc.wait() != 0:

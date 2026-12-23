@@ -1,15 +1,19 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
+rem Builds the portable Windows package and zips it into dist\.
 cd /d "%~dp0"
 for /f "usebackq eol=# tokens=1,* delims==" %%A in ("versions.env") do set "%%A=%%B"
 
+rem Setup must have run before.
 if not exist "python\python.exe" goto :NeedSetup
 if not exist "tools\ffmpeg.exe" goto :NeedSetup
 if not exist "tools\node.exe" goto :NeedSetup
 
+rem Compile the Tauri shell.
 cargo build --release --locked --manifest-path src-tauri\Cargo.toml
 if errorlevel 1 goto :Failed
 
+rem Assemble the portable folder.
 set "NAME=YTDownloader-%APP_VERSION%-windows-x64"
 set "OUT=dist\%NAME%"
 if exist "%OUT%" rmdir /s /q "%OUT%"

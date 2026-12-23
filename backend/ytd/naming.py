@@ -6,6 +6,7 @@ _RESERVED = re.compile(r'^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\..*)?$', re.I)
 
 
 def safe_name(title: str, max_bytes: int = 180) -> str:
+    """Turn a title into a file name that is valid on all platforms."""
     name = re.sub(r'[\\/*?:"<>|\x00-\x1f]', '_', title).strip()
     # yt-dlp expands $VAR inside templates; keep such titles literal.
     name = re.sub(r'\$(?=[A-Za-z_{])', '\uff04', name)
@@ -16,14 +17,17 @@ def safe_name(title: str, max_bytes: int = 180) -> str:
 
 
 def escape_template(text: str) -> str:
+    """Escape '%' so yt-dlp takes the text literally."""
     return text.replace('%', '%%')
 
 
 def template_for(folder: str) -> str:
+    """yt-dlp output template for files in the given folder."""
     return os.path.join(escape_template(folder), '%(title)s.%(ext)s')
 
 
 def scan_stems(folder: str) -> set:
+    """Names (without extension) of all files in a folder."""
     try:
         with os.scandir(folder) as entries:
             return {os.path.splitext(e.name)[0] for e in entries if e.is_file()}

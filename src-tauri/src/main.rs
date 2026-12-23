@@ -9,6 +9,7 @@ use std::sync::Mutex;
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager, RunEvent, State};
 
+/// The running Python process. `generation` counts starts and intentional stops.
 #[derive(Default)]
 struct Backend {
     process: Mutex<Option<(Child, ChildStdin)>>,
@@ -33,6 +34,7 @@ fn app_root() -> Result<PathBuf, String> {
         .ok_or_else(|| "backend/worker.py not found".to_string())
 }
 
+/// Ask the backend to shut down and kill it if it has not ended after 2 s.
 fn stop(mut child: Child, mut stdin: ChildStdin) {
     // Give the backend a moment to end its FFmpeg/Node children.
     let _ = writeln!(stdin, r#"{{"cmd":"shutdown"}}"#);
@@ -47,6 +49,7 @@ fn stop(mut child: Child, mut stdin: ChildStdin) {
     let _ = child.wait();
 }
 
+/// (Re)starts Python; stdout and stderr are forwarded to the UI as events.
 #[tauri::command]
 async fn start_backend(app: AppHandle, backend: State<'_, Backend>) -> Result<(), String> {
     let generation = backend.generation.fetch_add(1, Ordering::SeqCst) + 1;
@@ -102,6 +105,7 @@ async fn start_backend(app: AppHandle, backend: State<'_, Backend>) -> Result<()
     Ok(())
 }
 
+/// Writes one JSON command line to the backend.
 #[tauri::command]
 fn send(line: String, backend: State<'_, Backend>) -> Result<(), String> {
     let mut guard = backend.process.lock().unwrap();
@@ -150,6 +154,7 @@ fn reveal(file: &std::path::Path) -> bool {
     }
 }
 
+/// Reveals a file, or opens a folder (created if missing).
 #[tauri::command]
 fn open_folder(path: String) -> Result<(), String> {
     let mut folder = PathBuf::from(path);
@@ -181,6 +186,7 @@ fn open_folder(path: String) -> Result<(), String> {
     Err("no file manager".into())
 }
 
+/// Registers plugins and commands; stops the backend when the app exits.
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())

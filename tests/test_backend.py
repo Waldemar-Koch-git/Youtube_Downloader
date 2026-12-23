@@ -20,6 +20,7 @@ FFMPEG = str(ROOT / 'tools' / ('ffmpeg.exe' if os.name == 'nt' else 'ffmpeg'))
 
 
 class Quiet(http.server.SimpleHTTPRequestHandler):
+    """Test web server without log; paths containing 'slow' are throttled."""
     slow = False
 
     def log_message(self, *a):
@@ -45,6 +46,7 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
 
 
 class Backend:
+    """Runs worker.py as a subprocess and collects its events."""
     def __init__(self, data):
         env = {**os.environ, 'YTD_DATA_DIR': str(data), 'YTD_APP_ROOT': str(ROOT)}
         self.proc = subprocess.Popen(
@@ -63,6 +65,7 @@ class Backend:
         self.proc.stdin.flush()
 
     def until(self, match, timeout=60):
+        """Wait for a matching event; return it and all events seen."""
         seen = []
         while True:
             try:
@@ -74,6 +77,7 @@ class Backend:
                 return event, seen
 
     def finished(self, lane='download'):
+        """Wait until a job of the lane has started and ended."""
         _, before = self.until(lambda e: e['event'] == 'busy' and e[lane])
         return before + self.until(lambda e: e['event'] == 'busy' and not e[lane])[1]
 
@@ -85,8 +89,10 @@ class Backend:
 
 
 class BackendTest(unittest.TestCase):
+    """Tests against the real backend process; the numbers fix the order."""
     @classmethod
     def setUpClass(cls):
+        """Create test media, start the web server and the backend."""
         cls.tmp = tempfile.TemporaryDirectory()
         base = Path(cls.tmp.name)
         cls.web = base / 'web'
@@ -117,21 +123,25 @@ class BackendTest(unittest.TestCase):
         cls.tmp.cleanup()
 
     def probe(self, path):
+        """Stream and format information from ffprobe."""
         probe = FFMPEG.replace('ffmpeg', 'ffprobe')
         out = subprocess.run([probe, '-v', 'error', '-show_streams', '-show_format', '-of', 'json',
                               str(path)], capture_output=True, text=True, check=True).stdout
         return json.loads(out)
 
     def quick(self, mode, url):
+        """Run a quick download and return its events."""
         self.b.send('quick', mode=mode, urls=[url])
         return self.b.finished()
 
     def test_1_analyze(self):
+        """Analyzing a URL delivers an analysis event."""
         self.b.send('analyze', urls=[self.base + 'clip.mp4'])
         events = self.b.finished('info')
         self.assertTrue(any(e['event'] == 'analysis' for e in events), events)
 
     def test_2_quick_modes_covers_and_unique_names(self):
+        """All tested modes succeed; names are unique, MP3 has a cover."""
         url = self.base + 'page.html'
         for mode in ('audio_mp3', 'audio_opus', 'audio_mp3', 'video_best', 'video_mp4'):
             events = self.quick(mode, url)
@@ -151,6 +161,7 @@ class BackendTest(unittest.TestCase):
         self.assertIn('page.html', info['format']['tags'].get('comment', ''))
 
     def test_3_pause_cancel_and_update_lock(self):
+        """Updates are refused during a download; a paused job can be cancelled."""
         self.b.send('quick', mode='audio_mp3', urls=[self.base + 'slow.wav'])
         self.b.until(lambda e: e['event'] == 'progress' and e.get('status'))
         self.b.send('update')
@@ -162,6 +173,7 @@ class BackendTest(unittest.TestCase):
                             and 'cancelled' in e['msg']['key'] for e in events), events)
 
     def test_4_multi_url_dialog_and_error_question(self):
+        """Several URLs open the dialog; a broken URL does not hang the job."""
         urls = [self.base + 'missing.mp4', self.base + 'clip.mp4']
         self.b.send('quick', mode='audio_mp3', urls=urls)
         ask, _ = self.b.until(lambda e: e['event'] == 'ask')
@@ -174,6 +186,7 @@ class BackendTest(unittest.TestCase):
                         or any(e['event'] == 'dialog' for e in events), events)
 
     def test_5_settings_are_saved(self):
+        """A changed setting is returned on the next init."""
         self.b.send('config', values={'language': 'de'})
         self.b.send('init')
         ready, _ = self.b.until(lambda e: e['event'] == 'ready')
@@ -181,7 +194,9 @@ class BackendTest(unittest.TestCase):
 
 
 class HelperTest(unittest.TestCase):
+    """Tests of single helper functions."""
     def test_urls_and_names(self):
+        """URL parsing and file name sanitising."""
         from ytd import naming, urls
         p = urls.parse('https://www.youtube.com/watch?v=abc&list=PL1&index=2')
         self.assertEqual((p['video_id'], p['list_id'], p['index']), ('abc', 'PL1', 2))
@@ -253,6 +268,7 @@ class PlaylistTest(unittest.TestCase):
     v = staticmethod(lambda i: f'https://www.youtube.com/watch?v=v{i}')
 
     def test_edit_then_download_selection(self):
+        """Only the selected entry is downloaded."""
         (Path(self.tmp.name) / 'Song 1.mp3').touch()
         self.flows.playlist_edit([self.url])
         self.assertEqual(self.asked['entries'][0]['done'], ['audio', 'video'])
@@ -262,17 +278,20 @@ class PlaylistTest(unittest.TestCase):
         self.assertIsNone(self.state.pending)
 
     def test_stale_playlist_is_not_downloaded(self):
+        """A selection is not used for a different playlist."""
         self.flows.playlist_edit([self.url])
         self.flows.playlist_download(['https://www.youtube.com/playlist?list=OTHER'])
         self.assertEqual(self.batches, [])
 
     def test_quick_skips_unavailable_and_channel_gets_folder(self):
+        """Deleted videos are skipped; channels get a subfolder."""
         self.flows.quick([self.url], 'audio_mp3')
         self.assertEqual(self.batches[0][0], [self.v(1), self.v(2)])
         self.flows.quick(['https://www.youtube.com/@band'], 'audio_mp3')
         self.assertEqual(Path(self.batches[1][1]).name, 'band')
 
     def test_index_selects_one_video(self):
+        """index= picks exactly that playlist entry."""
         self.flows.quick([self.v(1) + '&list=PL1&index=2'], 'video_best')
         self.assertEqual(self.batches[0][0], [self.v(2)])
 
