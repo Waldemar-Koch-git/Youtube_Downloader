@@ -59,9 +59,6 @@ class Service:
         elif cmd == 'config':
             self.state.cfg.update({k: v for k, v in m['values'].items() if k in config.SCHEMA})
             config.save(self.state.cfg)
-        elif cmd == 'import_config':
-            self.state.cfg.update(config.import_file(m['path']))
-            emit('ready', config=self.state.cfg, platform=sys.platform)
         elif cmd == 'clear':
             self.state.pending = None
             self.state.playlist_cache.clear()

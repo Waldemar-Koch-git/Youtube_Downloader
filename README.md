@@ -1,4 +1,4 @@
-# YouTube Downloader 6.0.1
+# YouTube Downloader 6.0.2
 
 A desktop app for downloading audio and video from YouTube, with playlist and channel support,
 cover-art embedding and free stream selection. Rust/Tauri user interface, Python download logic
@@ -30,13 +30,6 @@ to use it (except the system components listed under [Requirements](#requirement
 - **Package update inside the app**, with reset to the shipped versions
 - **Five languages** – English, German, Farsi/Persian, Chinese, Russian
 - **Light, dark or automatic theme**
-
-## New compared to version 5.3.0
-
-- New user interface built with Rust/Tauri
-- No Python or Node.js installation needed
-- Chinese and Russian added
-- Old settings files (`yt_d_config.txt`) can be imported
 
 ## Requirements
 
@@ -118,7 +111,7 @@ Run the tests (after `setup`):
 
 The app and its backend exchange one JSON message per line:
 
-- **GUI → backend** (`cmd`): `init, config, import_config, analyze, quick, custom, playlist_edit,
+- **GUI → backend** (`cmd`): `init, config, analyze, quick, custom, playlist_edit,
   playlist_download, reply, pause, resume, cancel, clear, update, reset_packages, shutdown`
 - **Backend → GUI** (`event`): `ready, versions, busy, status, progress, analysis, pl_status, ask,
   dialog, log, restart_required, fatal`

@@ -21,7 +21,7 @@ Downloads: `~/Downloads/YTDownloader`. The app never writes into its own bundle.
 ## Build
     ./setup.sh
     ./build.sh
-Result: `dist/YT Downloader.app` and `dist/YTDownloader-6.0.1-macos-<arch>.zip`
+Result: `dist/YT Downloader.app` and `dist/YTDownloader-6.0.2-macos-<arch>.zip`
 
 ## Notes
 - Safari cookies need “Full Disk Access” for the app.

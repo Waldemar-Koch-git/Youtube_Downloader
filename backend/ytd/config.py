@@ -1,7 +1,6 @@
-"""Settings file, same 'key = value' format as version 5."""
+"""Settings file in 'key = value' format."""
 import logging
 import os
-import shutil
 import tempfile
 
 from . import paths
@@ -51,36 +50,18 @@ def _read(file) -> dict:
 
 
 def _with_defaults(values: dict) -> dict:
-    """Complete the values with defaults and migrate old entries."""
+    """Complete the values with defaults."""
     cfg = {key: default for key, (_, default) in SCHEMA.items()}
     cfg.update(values)
     cfg['audio_path'] = cfg['audio_path'] or paths.default_download_dir('audio')
     cfg['video_path'] = cfg['video_path'] or paths.default_download_dir('video')
-    if cfg['audio_format'] in ('m4a', 'webm'):   # migration from old versions
-        cfg['audio_format'] = 'original'
     return cfg
 
 
 def load() -> dict:
-    """Load the settings, importing a file next to the app on first start."""
+    """Load the settings; missing values get their defaults."""
     file = config_file()
-    legacy = paths.app_root() / 'yt_d_config.txt'
-    if not file.exists() and legacy.is_file():
-        try:
-            shutil.copyfile(legacy, file)
-        except OSError as exc:
-            log.warning('Cannot import %s: %s', legacy, exc)
     return _with_defaults(_read(file) if file.exists() else {})
-
-
-def import_file(source: str) -> dict:
-    """Take over the settings from another file and save them."""
-    values = _read(source)
-    if not values:
-        raise ValueError(f'No settings found in {source}')
-    cfg = _with_defaults(values)
-    save(cfg)
-    return cfg
 
 
 def save(cfg: dict) -> None:

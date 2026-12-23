@@ -1,6 +1,5 @@
 'use strict';
 // UI texts per language (en, de, fa, zh, ru); English is the fallback.
-// Caution: scripts/gen_i18n.py would overwrite this file without zh and ru.
 const I18N = {
  "en": {
   "window_title": "YouTube Downloader v{v}  🎵 + 🎬",
@@ -180,7 +179,6 @@ const I18N = {
   "no_audio": "-No Audio-",
   "btn_update": "⬇ Update packages",
   "btn_reset_packages": "Reset to shipped packages",
-  "btn_import_config": "Import old settings file",
   "btn_ok": "OK",
   "btn_yes": "Continue",
   "btn_no": "Stop",
@@ -376,7 +374,6 @@ const I18N = {
   "no_audio": "-Kein Audio-",
   "btn_update": "⬇ Pakete aktualisieren",
   "btn_reset_packages": "Auf Auslieferungsstand zurücksetzen",
-  "btn_import_config": "Alte Einstellungsdatei importieren",
   "btn_ok": "OK",
   "btn_yes": "Fortfahren",
   "btn_no": "Stoppen",
@@ -572,7 +569,6 @@ const I18N = {
   "no_audio": "-بدون صدا-",
   "btn_update": "⬇ به‌روزرسانی بسته‌ها",
   "btn_reset_packages": "بازگشت به بسته‌های اولیه",
-  "btn_import_config": "وارد کردن تنظیمات قدیمی",
   "btn_ok": "تأیید",
   "btn_yes": "ادامه",
   "btn_no": "توقف",
@@ -768,7 +764,6 @@ const I18N = {
   "no_audio": "-无音频-",
   "btn_update": "⬇ 更新软件包",
   "btn_reset_packages": "恢复为自带软件包",
-  "btn_import_config": "导入旧设置文件",
   "btn_ok": "确定",
   "btn_yes": "继续",
   "btn_no": "停止",
@@ -964,7 +959,6 @@ const I18N = {
   "no_audio": "-Без аудио-",
   "btn_update": "⬇ Обновить пакеты",
   "btn_reset_packages": "Вернуть исходные пакеты",
-  "btn_import_config": "Импорт старого файла настроек",
   "btn_ok": "ОК",
   "btn_yes": "Продолжить",
   "btn_no": "Остановить",

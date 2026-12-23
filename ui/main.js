@@ -410,10 +410,6 @@ function wire() {
   };
   $('#update').onclick = () => { $('#sec-log').open = true; send('update'); };
   $('#reset').onclick = () => send('reset_packages');
-  $('#importcfg').onclick = async () => {
-    const path = await tauri.dialog.open({ filters: [{ name: 'yt_d_config', extensions: ['txt'] }] });
-    if (path) send('import_config', { path });
-  };
   $('#language').onchange = (e) => {
     state.lang = e.target.value;
     render();
