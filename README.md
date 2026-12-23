@@ -122,8 +122,7 @@ The app and its backend exchange one JSON message per line:
 
 ## Test status (December 2026)
 
-Backend tests and basic GUI checks were run on Linux (Ubuntu 24.04) and Windows (11). 
-MacOS version is untested, and real YouTube downloads have not yet been tested on any platform.
+Backend tests and basic GUI checks were run on Linux (Ubuntu 24.04) and Windows (11). MacOS version is untested.
 Feedback via [Issues](https://github.com/Waldemar-Koch-git/Youtube_Downloader/issues) is welcome.
 
 ## License
