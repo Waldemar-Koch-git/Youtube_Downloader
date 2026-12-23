@@ -22,7 +22,7 @@ code{background:var(--box);padding:.1rem .35rem;border-radius:4px;direction:ltr;
 <h2 id="s1">1. 安装与启动</h2>
 <ul><li>Windows 10/11（64 位）：将 ZIP 完整解压到单独的文件夹（不要放在 <code>C:\Program Files</code>），运行 <code>yt-downloader.exe</code>。需要 Microsoft Edge WebView2 Runtime（通常已安装）。如出现 SmartScreen 提示，请点击“更多信息”→“仍要运行”。</li><li>Linux（x86_64，glibc 2.35 及以上）：用 <code>tar -xzf</code> 解压后运行 <code>yt-downloader</code>。文件夹版需要 WebKitGTK 4.1，AppImage 需要 FUSE 2。</li><li>macOS 13.5 及以上：解压后将“YT Downloader”拖入“应用程序”。应用未经公证：首次启动被阻止后，请在“系统设置 → 隐私与安全性”中选择“仍要打开”。</li></ul>
 <h2 id="s2">2. 主窗口</h2>
-<ul><li>在顶部选择界面语言和主题（浅色、深色、自动）。</li><li>复制 YouTube 链接后点击 <b class="ui" dir="auto">📋 粘贴</b>，或直接输入。每行一个链接。</li><li><b class="ui" dir="auto">🔍 分析</b> 读取标题和可用的流。<b class="ui" dir="auto">🗑 清空</b> 清空内容。</li><li>点击区域标题可展开或收起。</li></ul><figure><img src="docs/images/zh/01_main.png" alt="主窗口" loading="lazy"><figcaption>截图使用示例数据</figcaption></figure>
+<ul><li>在顶部选择界面语言和主题（浅色、深色、自动）。</li><li>复制 YouTube 链接后点击 <b class="ui" dir="auto">📋 粘贴</b>，或直接输入。每行一个链接。</li><li><b class="ui" dir="auto">🔍 分析</b> 读取标题和可用的流。<b class="ui" dir="auto">🗑 清空</b> 清空内容。</li><li>点击区域标题可展开或收起。</li></ul><figure><img src="images/zh/01_main.png" alt="主窗口" loading="lazy"><figcaption>截图使用示例数据</figcaption></figure>
 <h2 id="s3">3. 快速下载</h2>
 <p>最快的方法：粘贴链接，然后点击五个按钮之一，无需先分析。</p><table><tr><th>按钮</th><th>结果</th><th>适用场景</th></tr><tr><td><b class="ui" dir="auto">🎵 音频
 MP3</b></td><td>从最佳可用音源生成 MP3</td><td>任何设备听音乐</td></tr><tr><td><b class="ui" dir="auto">🎵 音频
@@ -31,13 +31,13 @@ MP4+M4A</b></td><td>MP4 视频加 M4A 音频，原始流，不重新编码</td><
 MP4</b></td><td>MP4 视频</td><td>普通 MP4 文件</td></tr><tr><td><b class="ui" dir="auto">🎬 视频
 最佳</b></td><td>最佳画质和音质（MKV）</td><td>最高质量</td></tr></table>
 <h2 id="s4">4. 一次下载多个链接</h2>
-<ol><li>每行输入一个链接，然后点击任一快速下载按钮。</li><li>对话框会列出所有链接。取消不需要的项，选择模式和比特率，再点击 <b class="ui" dir="auto">下载</b>。</li></ol><figure><img src="docs/images/zh/04_multi.png" alt="一次下载多个链接" loading="lazy"><figcaption>截图使用示例数据</figcaption></figure>
+<ol><li>每行输入一个链接，然后点击任一快速下载按钮。</li><li>对话框会列出所有链接。取消不需要的项，选择模式和比特率，再点击 <b class="ui" dir="auto">下载</b>。</li></ol><figure><img src="images/zh/04_multi.png" alt="一次下载多个链接" loading="lazy"><figcaption>截图使用示例数据</figcaption></figure>
 <h2 id="s5">5. 播放列表与频道</h2>
-<ol><li>粘贴播放列表链接并点击 <b class="ui" dir="auto">🔍 分析</b>。</li><li>点击 <b class="ui" dir="auto">📋 编辑播放列表</b>，选择条目、按标题搜索并设定模式。已下载的条目会标记且默认不选；不可用的条目显示为红色。</li><li>点击 <b class="ui" dir="auto">📋✔ 记住选择</b> 确认，再点击 <b class="ui" dir="auto">▶ 下载播放列表 📥</b>。</li></ol><figure><img src="docs/images/zh/03_playlist.png" alt="播放列表与频道" loading="lazy"><figcaption>截图使用示例数据</figcaption></figure><p class="note">快捷方式：纯播放列表链接加快速下载按钮，会直接下载所有可用条目。含 <code>index=</code> 的链接只下载该视频。频道链接（如 <code>youtube.com/@name</code>）会将频道全部视频下载到以频道命名的子文件夹。</p>
+<ol><li>粘贴播放列表链接并点击 <b class="ui" dir="auto">🔍 分析</b>。</li><li>点击 <b class="ui" dir="auto">📋 编辑播放列表</b>，选择条目、按标题搜索并设定模式。已下载的条目会标记且默认不选；不可用的条目显示为红色。</li><li>点击 <b class="ui" dir="auto">📋✔ 记住选择</b> 确认，再点击 <b class="ui" dir="auto">▶ 下载播放列表 📥</b>。</li></ol><figure><img src="images/zh/03_playlist.png" alt="播放列表与频道" loading="lazy"><figcaption>截图使用示例数据</figcaption></figure><p class="note">快捷方式：纯播放列表链接加快速下载按钮，会直接下载所有可用条目。含 <code>index=</code> 的链接只下载该视频。频道链接（如 <code>youtube.com/@name</code>）会将频道全部视频下载到以频道命名的子文件夹。</p>
 <h2 id="s6">6. 高级选项（单个视频）</h2>
-<ol><li>粘贴一个视频链接并点击 <b class="ui" dir="auto">🔍 分析</b>。</li><li>选择视频流和音频流。</li><li>选择输出格式。MP3 还可设置比特率。勾选忽略视频或忽略音频可只保存其中一部分。</li><li>点击 <b class="ui" dir="auto">▶ 按所选项下载 📥</b>。</li></ol><figure><img src="docs/images/zh/02_advanced.png" alt="高级选项（单个视频）" loading="lazy"><figcaption>截图使用示例数据</figcaption></figure>
+<ol><li>粘贴一个视频链接并点击 <b class="ui" dir="auto">🔍 分析</b>。</li><li>选择视频流和音频流。</li><li>选择输出格式。MP3 还可设置比特率。勾选忽略视频或忽略音频可只保存其中一部分。</li><li>点击 <b class="ui" dir="auto">▶ 按所选项下载 📥</b>。</li></ol><figure><img src="images/zh/02_advanced.png" alt="高级选项（单个视频）" loading="lazy"><figcaption>截图使用示例数据</figcaption></figure>
 <h2 id="s7">7. 保存位置与设置</h2>
-<ul><li>分别设置音频和视频文件夹。<b class="ui" dir="auto">📁 浏览</b> 选择文件夹，<b class="ui" dir="auto">🗂 打开</b> 打开它。</li><li>可选择下载后打开文件夹、写入元数据标签和嵌入缩略图。</li><li>浏览器 Cookie：选择您的浏览器以使用 YouTube 登录状态（可解决 429 错误或年龄限制）。Safari 仅限 macOS，且需要“完全磁盘访问权限”。</li><li><b class="ui" dir="auto">导入旧设置文件</b> 可导入旧版本的 <code>yt_d_config.txt</code>。设置会自动保存。</li></ul><figure><img src="docs/images/zh/05_options.png" alt="保存位置与设置" loading="lazy"><figcaption>截图使用示例数据</figcaption></figure>
+<ul><li>分别设置音频和视频文件夹。<b class="ui" dir="auto">📁 浏览</b> 选择文件夹，<b class="ui" dir="auto">🗂 打开</b> 打开它。</li><li>可选择下载后打开文件夹、写入元数据标签和嵌入缩略图。</li><li>浏览器 Cookie：选择您的浏览器以使用 YouTube 登录状态（可解决 429 错误或年龄限制）。Safari 仅限 macOS，且需要“完全磁盘访问权限”。</li><li><b class="ui" dir="auto">导入旧设置文件</b> 可导入旧版本的 <code>yt_d_config.txt</code>。设置会自动保存。</li></ul><figure><img src="images/zh/05_options.png" alt="保存位置与设置" loading="lazy"><figcaption>截图使用示例数据</figcaption></figure>
 <h2 id="s8">8. 进度、暂停与取消</h2>
 <p>底部栏显示状态、速度和进度。<b class="ui" dir="auto">⏸ 暂停</b> 暂停任务，<b class="ui" dir="auto">✕ 取消</b> 取消任务。如果取消无响应，按钮会变为 <b class="ui" dir="auto">✕ 强制停止</b>：再次点击将重启后台进程（已加载的播放列表选择会丢失）。已有文件不会被覆盖，新文件名会加上 <code>(1)</code> 之类的编号。</p>
 <h2 id="s9">9. 更新软件包</h2>

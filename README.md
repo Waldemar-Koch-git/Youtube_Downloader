@@ -85,11 +85,11 @@ The builds are not signed with a publisher certificate. On first start:
 
 | Language | Manual |
 |---|---|
-| English | [Manual_en.html](https://waldemar-koch-git.github.io/Youtube_Downloader/Manual_en.html) |
-| Deutsch | [Handbuch_de.html](https://waldemar-koch-git.github.io/Youtube_Downloader/Handbuch_de.html) |
-| فارسی | [Rahnama_fa.html](https://waldemar-koch-git.github.io/Youtube_Downloader/Rahnama_fa.html) |
-| 中文 | [Shouce_zh.html](https://waldemar-koch-git.github.io/Youtube_Downloader/Shouce_zh.html) |
-| Русский | [Rukovodstvo_ru.html](https://waldemar-koch-git.github.io/Youtube_Downloader/Rukovodstvo_ru.html) |
+| English | [Manual_en.html](https://waldemar-koch-git.github.io/Youtube_Downloader/docs/Manual_en.html) |
+| Deutsch | [Handbuch_de.html](https://waldemar-koch-git.github.io/Youtube_Downloader/docs/Handbuch_de.html) |
+| فارسی | [Rahnama_fa.html](https://waldemar-koch-git.github.io/Youtube_Downloader/docs/Rahnama_fa.html) |
+| 中文 | [Shouce_zh.html](https://waldemar-koch-git.github.io/Youtube_Downloader/docs/Shouce_zh.html) |
+| Русский | [Rukovodstvo_ru.html](https://waldemar-koch-git.github.io/Youtube_Downloader/docs/Rukovodstvo_ru.html) |
 
 ## Troubleshooting
 
