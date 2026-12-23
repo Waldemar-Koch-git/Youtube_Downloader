@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>راهنمای کاربر YouTube Downloader 6.0.0</title>
+<style>:root{color-scheme:light dark;--bg:#fff;--fg:#1c1e21;--mu:#666;--ac:#2456d6;--box:#f3f4f6;--ln:#d8dade}
+@media(prefers-color-scheme:dark){:root{--bg:#16181b;--fg:#e8e8e8;--mu:#aaa;--ac:#8ab0ff;--box:#23262b;--ln:#3a3e45}}
+body{background:var(--bg);color:var(--fg);font:16px/1.65 system-ui,"Segoe UI",Tahoma,"Noto Sans",sans-serif;max-width:52rem;margin:auto;padding:1.5rem}
+a{color:var(--ac)}h2{border-bottom:1px solid var(--ln);padding-bottom:.3rem;margin-top:2.5rem}nav{background:var(--box);padding:.8rem 1.2rem;border-radius:8px}
+img{max-width:100%;border:1px solid var(--ln);border-radius:8px}figure{margin:1rem 0}figcaption{color:var(--mu);font-size:.85rem}
+table{border-collapse:collapse;width:100%}td,th{border:1px solid var(--ln);padding:.45rem .7rem;text-align:start;vertical-align:top}
+code{background:var(--box);padding:.1rem .35rem;border-radius:4px;direction:ltr;unicode-bidi:embed;overflow-wrap:anywhere}.ui{white-space:nowrap}
+.note{background:var(--box);border-inline-start:4px solid var(--ac);padding:.6rem 1rem;border-radius:4px}</style>
+</head>
+<body>
+<p><a href="Manual_en.html" lang="en">English</a> · <a href="Handbuch_de.html" lang="de">Deutsch</a> · <a href="Rahnama_fa.html" lang="fa">فارسی</a> · <a href="Shouce_zh.html" lang="zh">中文</a> · <a href="Rukovodstvo_ru.html" lang="ru">Русский</a></p>
+<h1>راهنمای کاربر YouTube Downloader 6.0.0</h1>
+<p>این برنامه ویدیوهای یوتیوب را به صورت فایل ویدیویی یا صوتی ذخیره می‌کند. Python و Node.js و FFmpeg همراه برنامه هستند و نیازی به نصب آن‌ها نیست.</p>
+<p class="note">فقط محتوایی را دانلود کنید که اجازه دانلود آن را دارید. حق نشر و شرایط استفاده یوتیوب را رعایت کنید.</p>
+<nav><b>فهرست</b><ol><li><a href="#s1">نصب و اجرا</a></li><li><a href="#s2">پنجره اصلی</a></li><li><a href="#s3">دانلود سریع</a></li><li><a href="#s4">چند پیوند هم‌زمان</a></li><li><a href="#s5">پلی‌لیست و کانال</a></li><li><a href="#s6">گزینه‌های پیشرفته (تک ویدیو)</a></li><li><a href="#s7">محل ذخیره و تنظیمات</a></li><li><a href="#s8">پیشرفت، توقف و لغو</a></li><li><a href="#s9">به‌روزرسانی بسته‌ها</a></li><li><a href="#s10">رفع مشکل</a></li></ol></nav>
+<h2 id="s1">1. نصب و اجرا</h2>
+<ul><li>ویندوز ۱۰/۱۱ (۶۴ بیتی): کل فایل ZIP را در پوشه‌ای جداگانه باز کنید (نه در <code>C:\Program Files</code>) و <code>yt-downloader.exe</code> را اجرا کنید. Microsoft Edge WebView2 Runtime لازم است (معمولاً نصب است). اگر SmartScreen ظاهر شد، «More info» و سپس «Run anyway» را بزنید.</li><li>لینوکس (x86_64 و glibc 2.35 یا بالاتر): بایگانی را با <code>tar -xzf</code> باز کنید و <code>yt-downloader</code> را اجرا کنید. نسخه پوشه‌ای به WebKitGTK 4.1 و AppImage به FUSE 2 نیاز دارد.</li><li>macOS 13.5 یا بالاتر: فایل را باز کنید و «YT Downloader» را به Applications بکشید. برنامه notarize نشده است: پس از مسدود شدن اولین اجرا، در System Settings ← Privacy &amp; Security گزینه «Open Anyway» را بزنید.</li></ul>
+<h2 id="s2">2. پنجره اصلی</h2>
+<ul><li>در بالا زبان و پوسته (روشن، تیره، خودکار) را انتخاب کنید.</li><li>پیوند یوتیوب را کپی کنید و <b class="ui" dir="auto">📋 چسباندن</b> را بزنید، یا آن را تایپ کنید. هر پیوند در یک خط.</li><li><b class="ui" dir="auto">🔍 تحلیل</b> عنوان و جریان‌های موجود را می‌خواند. <b class="ui" dir="auto">🗑 پاک کردن</b> فیلدها را پاک می‌کند.</li><li>با کلیک روی عنوان هر بخش، آن را باز یا بسته کنید.</li></ul><figure><img src="docs/images/fa/01_main.png" alt="پنجره اصلی" loading="lazy"><figcaption>تصویر با داده‌های نمونه</figcaption></figure>
+<h2 id="s3">3. دانلود سریع</h2>
+<p>سریع‌ترین راه: پیوند را وارد کنید و یکی از پنج دکمه را بزنید. تحلیل لازم نیست.</p><table><tr><th>دکمه</th><th>نتیجه</th><th>مناسب برای</th></tr><tr><td><b class="ui" dir="auto">🎵 صدا
+MP3</b></td><td>صدای MP3 از بهترین منبع موجود</td><td>موسیقی روی هر دستگاه</td></tr><tr><td><b class="ui" dir="auto">🎵 صدا
+Opus</b></td><td>صدای Opus</td><td>کیفیت خوب و حجم کم</td></tr><tr><td><b class="ui" dir="auto">🎬 ویدیو
+MP4+M4A</b></td><td>ویدیوی MP4 با صدای M4A، جریان‌های اصلی بدون کدگذاری دوباره</td><td>بیشترین سازگاری (تلویزیون، تلفن)</td></tr><tr><td><b class="ui" dir="auto">🎬 ویدیو
+MP4</b></td><td>ویدیوی MP4</td><td>فایل‌های معمولی MP4</td></tr><tr><td><b class="ui" dir="auto">🎬 ویدیو
+بهترین</b></td><td>بهترین تصویر و صدا (MKV)</td><td>بالاترین کیفیت</td></tr></table>
+<h2 id="s4">4. چند پیوند هم‌زمان</h2>
+<ol><li>چند پیوند را، هر کدام در یک خط، وارد کنید و یکی از دکمه‌های دانلود سریع را بزنید.</li><li>پنجره‌ای همه پیوندها را نشان می‌دهد. موارد ناخواسته را بردارید، حالت و بیت‌ریت را انتخاب کنید و <b class="ui" dir="auto">دانلود</b> را بزنید.</li></ol><figure><img src="docs/images/fa/04_multi.png" alt="چند پیوند هم‌زمان" loading="lazy"><figcaption>تصویر با داده‌های نمونه</figcaption></figure>
+<h2 id="s5">5. پلی‌لیست و کانال</h2>
+<ol><li>پیوند پلی‌لیست را وارد کنید و <b class="ui" dir="auto">🔍 تحلیل</b> را بزنید.</li><li><b class="ui" dir="auto">📋 ویرایش پلی‌لیست</b> را بزنید. موارد را انتخاب کنید، بر اساس عنوان جستجو کنید و حالت را تعیین کنید. موارد دانلودشده علامت دارند و از پیش انتخاب نمی‌شوند؛ موارد در دسترس نبودن قرمز هستند.</li><li>با <b class="ui" dir="auto">📋✔ به‌خاطر سپردن انتخاب</b> تأیید کنید و سپس <b class="ui" dir="auto">▶ دانلود پلی‌لیست 📥</b> را بزنید.</li></ol><figure><img src="docs/images/fa/03_playlist.png" alt="پلی‌لیست و کانال" loading="lazy"><figcaption>تصویر با داده‌های نمونه</figcaption></figure><p class="note">میان‌بر: با پیوند خالص پلی‌لیست و دکمه دانلود سریع، همه موارد موجود بدون پنجره دانلود می‌شوند. پیوند دارای <code>index=</code> فقط همان ویدیو را دانلود می‌کند. پیوند کانال (مثلاً <code>youtube.com/@name</code>) همه ویدیوهای کانال را در زیرپوشه‌ای به نام آن ذخیره می‌کند.</p>
+<h2 id="s6">6. گزینه‌های پیشرفته (تک ویدیو)</h2>
+<ol><li>پیوند یک ویدیو را وارد کنید و <b class="ui" dir="auto">🔍 تحلیل</b> را بزنید.</li><li>جریان ویدیو و جریان صدا را انتخاب کنید.</li><li>قالب خروجی را انتخاب کنید. برای MP3 می‌توان بیت‌ریت را هم تنظیم کرد. برای ذخیره فقط یک بخش، گزینه نادیده گرفتن ویدیو یا صدا را علامت بزنید.</li><li><b class="ui" dir="auto">▶ دانلود با انتخاب 📥</b> را بزنید.</li></ol><figure><img src="docs/images/fa/02_advanced.png" alt="گزینه‌های پیشرفته (تک ویدیو)" loading="lazy"><figcaption>تصویر با داده‌های نمونه</figcaption></figure>
+<h2 id="s7">7. محل ذخیره و تنظیمات</h2>
+<ul><li>برای صدا و ویدیو پوشه‌های جدا تعیین کنید. <b class="ui" dir="auto">📁 انتخاب پوشه</b> پوشه را انتخاب و <b class="ui" dir="auto">🗂 باز کردن</b> آن را باز می‌کند.</li><li>می‌توانید پوشه را پس از دانلود باز کنید، برچسب‌ها را بنویسید و تصویر بندانگشتی را جاسازی کنید.</li><li>کوکی مرورگر: مرورگر خود را انتخاب کنید تا از ورود یوتیوب شما استفاده شود (برای خطای 429 یا محدودیت سنی). Safari فقط در macOS و با Full Disk Access کار می‌کند.</li><li><b class="ui" dir="auto">وارد کردن تنظیمات قدیمی</b> فایل <code>yt_d_config.txt</code> نسخه قدیمی را وارد می‌کند. تنظیمات خودکار ذخیره می‌شوند.</li></ul><figure><img src="docs/images/fa/05_options.png" alt="محل ذخیره و تنظیمات" loading="lazy"><figcaption>تصویر با داده‌های نمونه</figcaption></figure>
+<h2 id="s8">8. پیشرفت، توقف و لغو</h2>
+<p>نوار پایین وضعیت، سرعت و پیشرفت را نشان می‌دهد. <b class="ui" dir="auto">⏸ توقف</b> کار را متوقف و <b class="ui" dir="auto">✕ لغو</b> آن را لغو می‌کند. اگر لغو گیر کند، <b class="ui" dir="auto">✕ توقف اجباری</b> ظاهر می‌شود: کلیک دوم فرایند پس‌زمینه را دوباره راه‌اندازی می‌کند (انتخاب پلی‌لیست از بین می‌رود). فایل‌های موجود بازنویسی نمی‌شوند و شماره‌ای مانند <code>(1)</code> افزوده می‌شود.</p>
+<h2 id="s9">9. به‌روزرسانی بسته‌ها</h2>
+<p>یوتیوب مرتب تغییر می‌کند. اگر دانلود ناگهان شکست خورد، <b class="ui" dir="auto">⬇ به‌روزرسانی بسته‌ها</b> را در بالا بزنید (اینترنت لازم است) و پیام را دنبال کنید. <b class="ui" dir="auto">بازگشت به بسته‌های اولیه</b> نسخه‌های همراه برنامه را برمی‌گرداند.</p>
+<h2 id="s10">10. رفع مشکل</h2>
+<table><tr><th>مشکل</th><th>راه حل</th></tr><tr><td>دانلود شکست می‌خورد یا قالب‌ها نیستند</td><td>بسته‌ها را به‌روز کنید و دوباره امتحان کنید.</td></tr><tr><td>خطای 429 یا نیاز به ورود</td><td>در بخش کوکی یک مرورگر انتخاب کنید. در ویندوز معمولاً Firefox مطمئن‌تر است.</td></tr><tr><td>یک مورد پلی‌لیست قرمز است</td><td>ویدیو خصوصی یا حذف شده است و رد می‌شود.</td></tr><tr><td>برنامه در ویندوز اجرا نمی‌شود</td><td>WebView2 Runtime را از microsoft.com نصب کنید.</td></tr><tr><td>جزئیات خطا لازم است</td><td>بخش <b class="ui" dir="auto">گزارش</b> را در پایین باز کنید.</td></tr></table>
+</body>
+</html>

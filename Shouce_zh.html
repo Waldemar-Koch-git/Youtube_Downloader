@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YouTube Downloader 6.0.0 使用手册</title>
+<style>:root{color-scheme:light dark;--bg:#fff;--fg:#1c1e21;--mu:#666;--ac:#2456d6;--box:#f3f4f6;--ln:#d8dade}
+@media(prefers-color-scheme:dark){:root{--bg:#16181b;--fg:#e8e8e8;--mu:#aaa;--ac:#8ab0ff;--box:#23262b;--ln:#3a3e45}}
+body{background:var(--bg);color:var(--fg);font:16px/1.65 system-ui,"Segoe UI",Tahoma,"Noto Sans",sans-serif;max-width:52rem;margin:auto;padding:1.5rem}
+a{color:var(--ac)}h2{border-bottom:1px solid var(--ln);padding-bottom:.3rem;margin-top:2.5rem}nav{background:var(--box);padding:.8rem 1.2rem;border-radius:8px}
+img{max-width:100%;border:1px solid var(--ln);border-radius:8px}figure{margin:1rem 0}figcaption{color:var(--mu);font-size:.85rem}
+table{border-collapse:collapse;width:100%}td,th{border:1px solid var(--ln);padding:.45rem .7rem;text-align:start;vertical-align:top}
+code{background:var(--box);padding:.1rem .35rem;border-radius:4px;direction:ltr;unicode-bidi:embed;overflow-wrap:anywhere}.ui{white-space:nowrap}
+.note{background:var(--box);border-inline-start:4px solid var(--ac);padding:.6rem 1rem;border-radius:4px}</style>
+</head>
+<body>
+<p><a href="Manual_en.html" lang="en">English</a> · <a href="Handbuch_de.html" lang="de">Deutsch</a> · <a href="Rahnama_fa.html" lang="fa">فارسی</a> · <a href="Shouce_zh.html" lang="zh">中文</a> · <a href="Rukovodstvo_ru.html" lang="ru">Русский</a></p>
+<h1>YouTube Downloader 6.0.0 使用手册</h1>
+<p>YouTube Downloader 可将 YouTube 视频保存为视频或音频文件。程序自带 Python、Node.js 和 FFmpeg，无需另行安装。</p>
+<p class="note">请只下载您有权下载的内容，并遵守版权法和 YouTube 服务条款。</p>
+<nav><b>目录</b><ol><li><a href="#s1">安装与启动</a></li><li><a href="#s2">主窗口</a></li><li><a href="#s3">快速下载</a></li><li><a href="#s4">一次下载多个链接</a></li><li><a href="#s5">播放列表与频道</a></li><li><a href="#s6">高级选项（单个视频）</a></li><li><a href="#s7">保存位置与设置</a></li><li><a href="#s8">进度、暂停与取消</a></li><li><a href="#s9">更新软件包</a></li><li><a href="#s10">常见问题</a></li></ol></nav>
+<h2 id="s1">1. 安装与启动</h2>
+<ul><li>Windows 10/11（64 位）：将 ZIP 完整解压到单独的文件夹（不要放在 <code>C:\Program Files</code>），运行 <code>yt-downloader.exe</code>。需要 Microsoft Edge WebView2 Runtime（通常已安装）。如出现 SmartScreen 提示，请点击“更多信息”→“仍要运行”。</li><li>Linux（x86_64，glibc 2.35 及以上）：用 <code>tar -xzf</code> 解压后运行 <code>yt-downloader</code>。文件夹版需要 WebKitGTK 4.1，AppImage 需要 FUSE 2。</li><li>macOS 13.5 及以上：解压后将“YT Downloader”拖入“应用程序”。应用未经公证：首次启动被阻止后，请在“系统设置 → 隐私与安全性”中选择“仍要打开”。</li></ul>
+<h2 id="s2">2. 主窗口</h2>
+<ul><li>在顶部选择界面语言和主题（浅色、深色、自动）。</li><li>复制 YouTube 链接后点击 <b class="ui" dir="auto">📋 粘贴</b>，或直接输入。每行一个链接。</li><li><b class="ui" dir="auto">🔍 分析</b> 读取标题和可用的流。<b class="ui" dir="auto">🗑 清空</b> 清空内容。</li><li>点击区域标题可展开或收起。</li></ul><figure><img src="docs/images/zh/01_main.png" alt="主窗口" loading="lazy"><figcaption>截图使用示例数据</figcaption></figure>
+<h2 id="s3">3. 快速下载</h2>
+<p>最快的方法：粘贴链接，然后点击五个按钮之一，无需先分析。</p><table><tr><th>按钮</th><th>结果</th><th>适用场景</th></tr><tr><td><b class="ui" dir="auto">🎵 音频
+MP3</b></td><td>从最佳可用音源生成 MP3</td><td>任何设备听音乐</td></tr><tr><td><b class="ui" dir="auto">🎵 音频
+Opus</b></td><td>Opus 音频</td><td>音质好，文件小</td></tr><tr><td><b class="ui" dir="auto">🎬 视频
+MP4+M4A</b></td><td>MP4 视频加 M4A 音频，原始流，不重新编码</td><td>兼容性最好（电视、手机）</td></tr><tr><td><b class="ui" dir="auto">🎬 视频
+MP4</b></td><td>MP4 视频</td><td>普通 MP4 文件</td></tr><tr><td><b class="ui" dir="auto">🎬 视频
+最佳</b></td><td>最佳画质和音质（MKV）</td><td>最高质量</td></tr></table>
+<h2 id="s4">4. 一次下载多个链接</h2>
+<ol><li>每行输入一个链接，然后点击任一快速下载按钮。</li><li>对话框会列出所有链接。取消不需要的项，选择模式和比特率，再点击 <b class="ui" dir="auto">下载</b>。</li></ol><figure><img src="docs/images/zh/04_multi.png" alt="一次下载多个链接" loading="lazy"><figcaption>截图使用示例数据</figcaption></figure>
+<h2 id="s5">5. 播放列表与频道</h2>
+<ol><li>粘贴播放列表链接并点击 <b class="ui" dir="auto">🔍 分析</b>。</li><li>点击 <b class="ui" dir="auto">📋 编辑播放列表</b>，选择条目、按标题搜索并设定模式。已下载的条目会标记且默认不选；不可用的条目显示为红色。</li><li>点击 <b class="ui" dir="auto">📋✔ 记住选择</b> 确认，再点击 <b class="ui" dir="auto">▶ 下载播放列表 📥</b>。</li></ol><figure><img src="docs/images/zh/03_playlist.png" alt="播放列表与频道" loading="lazy"><figcaption>截图使用示例数据</figcaption></figure><p class="note">快捷方式：纯播放列表链接加快速下载按钮，会直接下载所有可用条目。含 <code>index=</code> 的链接只下载该视频。频道链接（如 <code>youtube.com/@name</code>）会将频道全部视频下载到以频道命名的子文件夹。</p>
+<h2 id="s6">6. 高级选项（单个视频）</h2>
+<ol><li>粘贴一个视频链接并点击 <b class="ui" dir="auto">🔍 分析</b>。</li><li>选择视频流和音频流。</li><li>选择输出格式。MP3 还可设置比特率。勾选忽略视频或忽略音频可只保存其中一部分。</li><li>点击 <b class="ui" dir="auto">▶ 按所选项下载 📥</b>。</li></ol><figure><img src="docs/images/zh/02_advanced.png" alt="高级选项（单个视频）" loading="lazy"><figcaption>截图使用示例数据</figcaption></figure>
+<h2 id="s7">7. 保存位置与设置</h2>
+<ul><li>分别设置音频和视频文件夹。<b class="ui" dir="auto">📁 浏览</b> 选择文件夹，<b class="ui" dir="auto">🗂 打开</b> 打开它。</li><li>可选择下载后打开文件夹、写入元数据标签和嵌入缩略图。</li><li>浏览器 Cookie：选择您的浏览器以使用 YouTube 登录状态（可解决 429 错误或年龄限制）。Safari 仅限 macOS，且需要“完全磁盘访问权限”。</li><li><b class="ui" dir="auto">导入旧设置文件</b> 可导入旧版本的 <code>yt_d_config.txt</code>。设置会自动保存。</li></ul><figure><img src="docs/images/zh/05_options.png" alt="保存位置与设置" loading="lazy"><figcaption>截图使用示例数据</figcaption></figure>
+<h2 id="s8">8. 进度、暂停与取消</h2>
+<p>底部栏显示状态、速度和进度。<b class="ui" dir="auto">⏸ 暂停</b> 暂停任务，<b class="ui" dir="auto">✕ 取消</b> 取消任务。如果取消无响应，按钮会变为 <b class="ui" dir="auto">✕ 强制停止</b>：再次点击将重启后台进程（已加载的播放列表选择会丢失）。已有文件不会被覆盖，新文件名会加上 <code>(1)</code> 之类的编号。</p>
+<h2 id="s9">9. 更新软件包</h2>
+<p>YouTube 经常变化。如果下载突然失败，请点击顶部的 <b class="ui" dir="auto">⬇ 更新软件包</b>（需要联网）并按提示操作。<b class="ui" dir="auto">恢复为自带软件包</b> 可恢复为程序自带版本。</p>
+<h2 id="s10">10. 常见问题</h2>
+<table><tr><th>问题</th><th>解决方法</th></tr><tr><td>下载失败或缺少格式</td><td>更新软件包后重试。</td></tr><tr><td>429 错误或要求登录</td><td>在 Cookie 处选择浏览器。Windows 上 Firefox 通常最可靠。</td></tr><tr><td>播放列表条目为红色</td><td>视频为私享或已删除，将被跳过。</td></tr><tr><td>Windows 上无法启动</td><td>从 microsoft.com 安装 WebView2 Runtime。</td></tr><tr><td>需要错误详情</td><td>展开底部的 <b class="ui" dir="auto">日志</b>。</td></tr></table>
+</body>
+</html>

@@ -1,0 +1,78 @@
+name: Build
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v7
+      - run: call setup.bat
+        shell: cmd
+      - run: python\python.exe -I -B tests\test_backend.py
+        shell: cmd
+      - run: call build.bat
+        shell: cmd
+      - run: for /d %%D in (dist\YTDownloader-*) do "%%D\python\python.exe" -I -B scripts\smoke.py "%%D" || exit /b 1
+        shell: cmd
+      - uses: actions/upload-artifact@v7
+        with: { name: windows-x64, path: dist/*.zip, if-no-files-found: error }
+
+  linux:
+    runs-on: ubuntu-24.04
+    container: ubuntu:22.04          # oldest supported glibc
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - run: >
+          apt-get update && apt-get install -y --no-install-recommends
+          build-essential ca-certificates curl git file patchelf xdg-utils pkg-config
+          libwebkit2gtk-4.1-dev libssl-dev librsvg2-dev libgtk-3-dev desktop-file-utils
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6      # only for the Tauri CLI (AppImage)
+        with: { node-version: 24 }
+      - run: |
+          curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - run: bash setup.sh
+      - run: python/bin/python3 -I -B tests/test_backend.py
+      - run: bash build.sh
+      - run: |
+          d=$(echo dist/YTDownloader-*-linux-x64)
+          "$d/python/bin/python3" -I -B scripts/smoke.py "$d"
+      - run: |
+          curl -fL -o /tmp/appimagetool https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x /tmp/appimagetool
+          APPIMAGETOOL=/tmp/appimagetool bash build.sh appimage
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-x64
+          path: |
+            dist/*.tar.gz
+            dist/*.AppImage
+          if-no-files-found: error
+
+  macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-26, arch: arm64 }
+          - { runner: macos-26-intel, arch: x64 }
+    runs-on: ${{ matrix.runner }}
+    env:
+      MACOSX_DEPLOYMENT_TARGET: '13.5'
+    steps:
+      - uses: actions/checkout@v7
+      - run: bash setup.sh
+      - run: python/bin/python3 -I -B tests/test_backend.py
+      - run: bash build.sh
+      - run: |
+          r="dist/YT Downloader.app/Contents/Resources"
+          "$r/python/bin/python3" -I -B scripts/smoke.py "$r"
+      - uses: actions/upload-artifact@v7
+        with: { name: 'macos-${{ matrix.arch }}', path: dist/*.zip, if-no-files-found: error }

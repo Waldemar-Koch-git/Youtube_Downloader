@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YouTube Downloader</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1><img src="icon_hell.png" alt="YouTube Downloader" class="logo light"><img src="icon_dunkel.png" alt="YouTube Downloader" class="logo dark">
+  <span id="appver"></span></h1>
+  <select id="language" aria-label="Language">
+    <option value="en">English</option><option value="de">Deutsch</option><option value="fa">فارسی</option><option value="zh">中文</option><option value="ru">Русский</option>
+  </select>
+  <select id="theme" aria-label="Theme">
+    <option value="auto" data-t="theme_auto"></option><option value="light" data-t="theme_light"></option><option value="dark" data-t="theme_dark"></option>
+  </select>
+  <button id="update" data-t="btn_update"></button>
+</header>
+
+<main>
+  <section class="input">
+    <label for="urls" data-t="url_frame_title"></label>
+    <textarea id="urls" rows="4" dir="ltr" spellcheck="false" placeholder="https://www.youtube.com/watch?v=…"></textarea>
+    <p class="hint" data-t="url_hint"></p>
+    <div class="row">
+      <button id="paste" data-t="btn_paste"></button>
+      <button id="analyze" class="primary" data-t="btn_analyze"></button>
+      <button id="clear" data-t="btn_clear"></button>
+    </div>
+    <h2 id="videotitle" dir="auto"></h2>
+  </section>
+
+  <details id="sec-qd" open>
+    <summary data-t="sec_qd_title"></summary>
+    <div class="quick">
+      <button class="audio job" data-mode="audio_mp3" data-t="qd_btn_audio_mp3"></button>
+      <button class="audio job" data-mode="audio_opus" data-t="qd_btn_audio_opus"></button>
+      <button class="video job" data-mode="video_mp4_m4a" data-t="qd_btn_video_mp4_m4a"></button>
+      <button class="video job" data-mode="video_mp4" data-t="qd_btn_video_mp4"></button>
+      <button class="video job" data-mode="video_best" data-t="qd_btn_video_best"></button>
+    </div>
+    <p class="hint" data-t="qd_info1"></p>
+    <p class="hint" data-t="qd_info2"></p>
+  </details>
+
+  <details id="sec-pl">
+    <summary data-t="sec_pl_title"></summary>
+    <p id="plstatus" dir="auto"></p>
+    <div class="row">
+      <button id="pledit" class="info" data-t="btn_pl_edit"></button>
+      <button id="pldownload" class="primary job" data-t="btn_pl_download"></button>
+    </div>
+    <p class="hint" data-t="pl_hint"></p>
+  </details>
+
+  <details id="sec-adv">
+    <summary data-t="sec_adv_title"></summary>
+    <fieldset>
+      <legend data-t="lf_video_stream"></legend>
+      <select id="vstream" dir="ltr"></select>
+      <div class="row">
+        <span data-t="lbl_video_format"></span>
+        <label><input type="radio" name="video_format" value="original"><span data-t="radio_original"></span></label>
+        <label><input type="radio" name="video_format" value="mp4"><span data-t="radio_mp4"></span></label>
+        <label><input type="radio" name="video_format" value="mkv"><span data-t="radio_mkv"></span></label>
+        <label><input type="checkbox" id="novideo"><span data-t="chk_ignore_video"></span></label>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend data-t="lf_audio_stream"></legend>
+      <select id="astream" dir="ltr"></select>
+      <div class="row">
+        <span data-t="lbl_audio_format"></span>
+        <label><input type="radio" name="audio_format" value="original"><span data-t="radio_original"></span></label>
+        <label><input type="radio" name="audio_format" value="opus"><span data-t="radio_opus"></span></label>
+        <label><input type="radio" name="audio_format" value="mp3"><span data-t="radio_mp3"></span></label>
+        <label id="bitratebox"><span data-t="lbl_bitrate_inline"></span>
+          <select id="mp3_bitrate"><option>320</option><option>256</option><option>192</option><option>160</option><option>128</option><option>96</option><option>64</option></select>
+          <span data-t="lbl_kbps"></span></label>
+        <label><input type="checkbox" id="noaudio"><span data-t="chk_ignore_audio"></span></label>
+      </div>
+    </fieldset>
+    <button id="custom" class="primary job" data-t="btn_download_custom"></button>
+  </details>
+
+  <details id="sec-so">
+    <summary data-t="sec_so_title"></summary>
+    <div class="path"><label for="audio_path" data-t="lbl_audio_path"></label><input id="audio_path" dir="ltr">
+      <button data-browse="audio" data-t="btn_browse"></button><button data-open="audio" data-t="btn_open"></button></div>
+    <div class="path"><label for="video_path" data-t="lbl_video_path"></label><input id="video_path" dir="ltr">
+      <button data-browse="video" data-t="btn_browse"></button><button data-open="video" data-t="btn_open"></button></div>
+    <div class="checks">
+      <label><input type="checkbox" id="open_folder"><span data-t="chk_open_folder"></span></label>
+      <label><input type="checkbox" id="write_tags"><span data-t="chk_write_tags"></span></label>
+      <label><input type="checkbox" id="write_thumbnail"><span data-t="chk_write_thumb"></span></label>
+    </div>
+    <div class="row">
+      <label for="cookies_browser" data-t="lbl_cookies"></label>
+      <select id="cookies_browser">
+        <option value="">—</option><option>chrome</option><option>firefox</option><option>edge</option><option>brave</option><option>opera</option><option>safari</option>
+      </select>
+      <span class="hint" data-t="lbl_cookies_hint"></span>
+    </div>
+    <div class="row">
+      <button id="importcfg" data-t="btn_import_config"></button>
+      <button id="reset" data-t="btn_reset_packages"></button>
+    </div>
+  </details>
+
+  <details id="sec-log"><summary data-t="sec_log"></summary><pre id="log" dir="ltr"></pre></details>
+  <footer id="versions" dir="ltr"></footer>
+</main>
+
+<div class="transport">
+  <div class="track" role="progressbar" aria-valuemin="0" aria-valuemax="100" id="track"><div id="fill"></div></div>
+  <div class="row">
+    <span id="status" role="status" dir="auto"></span>
+    <span id="pct" dir="ltr"></span>
+    <button id="pause" disabled></button>
+    <button id="cancel" disabled></button>
+  </div>
+</div>
+
+<dialog id="dlg"></dialog>
+<script src="i18n.js"></script>
+<script src="main.js"></script>
+</body>
+</html>
