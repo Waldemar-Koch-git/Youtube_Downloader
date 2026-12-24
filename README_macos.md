@@ -6,6 +6,7 @@ User manual: [English](https://waldemar-koch-git.github.io/Youtube_Downloader/do
 - macOS 13.5 or newer (because of Node 24)
 - Apple Silicon: `arm64` package; Intel: `x64` package
 - To build: Xcode Command Line Tools (`xcode-select --install`), Rust (rustup.rs), internet.
+- For FFmpeg: `brew install nasm cmake pkg-config` (`setup.sh` compiles it once, several minutes).
   The build always targets the Mac’s own architecture.
 
 ## Use
@@ -21,7 +22,7 @@ Downloads: `~/Downloads/YTDownloader`. The app never writes into its own bundle.
 ## Build
     ./setup.sh
     ./build.sh
-Result: `dist/YT Downloader.app` and `dist/YTDownloader-6.0.2-macos-<arch>.zip`
+Result: `dist/YT Downloader.app` and `dist/YTDownloader-6.1.0-macos-<arch>.zip`
 
 ## Notes
 - Safari cookies need “Full Disk Access” for the app.

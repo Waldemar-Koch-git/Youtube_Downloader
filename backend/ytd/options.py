@@ -4,7 +4,7 @@ from . import naming, tools
 
 def base(cfg: dict) -> dict:
     """Options every yt-dlp call needs (FFmpeg, Node.js, browser cookies)."""
-    opts = {'ffmpeg_location': tools.ffmpeg_pair()[0], 'quiet': False,
+    opts = {'ffmpeg_location': tools.ffmpeg_path(), 'quiet': False,
             'no_warnings': False, 'socket_timeout': 20, 'color': 'never'}
     node = tools.tool('node')
     opts['js_runtimes'] = {'node': {'path': node}} if node else {}

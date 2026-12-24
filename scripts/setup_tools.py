@@ -24,18 +24,29 @@ def pip_install():
     subprocess.run([sys.executable, '-I', '-m', 'pip', 'install', '--upgrade',
                     '--only-binary=:all:', '--disable-pip-version-check',
                     '--no-warn-script-location', '-r', str(ROOT / 'requirements.txt')], check=True)
+    # Not needed since 6.1.0; a python/ folder from an older setup would still ship it.
+    subprocess.run([sys.executable, '-I', '-m', 'pip', 'uninstall', '-y', '-qq', '--disable-pip-version-check',
+                    'static-ffmpeg'], check=True)
 
 
 def ffmpeg():
-    """static-ffmpeg provides matching builds for all four platforms."""
-    code = ('import sys; sys.path.insert(0, sys.argv[2]); from ytd import tools; '
-            'print("\\n".join(tools.fetch_static_ffmpeg(sys.argv[1])))')
-    with tempfile.TemporaryDirectory() as tmp:
-        out = subprocess.run([sys.executable, '-I', '-B', '-c', code, tmp, str(ROOT / 'backend')], check=True,
-                             capture_output=True, text=True).stdout.strip().splitlines()[-2:]
-        for source, name in zip(out, ('ffmpeg', 'ffprobe')):
-            shutil.copy2(source, TOOLS / (name + EXE))
-            (TOOLS / (name + EXE)).chmod(0o755)
+    """Own minimal build from vendor/ffmpeg/; built from source on Linux/macOS if missing."""
+    system = {'win32': 'windows', 'darwin': 'macos'}.get(sys.platform, 'linux')
+    arch = 'arm64' if platform.machine().lower() in ('arm64', 'aarch64') else 'x64'
+    target = f'{system}-{arch}'
+    vendor = ROOT / 'vendor' / 'ffmpeg' / target
+    stamp = vendor / 'BUILD'
+    if not ((vendor / ('ffmpeg' + EXE)).is_file() and stamp.is_file()
+            and stamp.read_text().strip() == VERSIONS['FFMPEG_BUILD']):
+        if system == 'windows':
+            raise SystemExit(f'[ERROR] {vendor} is missing or outdated. Take it from the CI artifact '
+                             '"ffmpeg-windows-x64" or run: bash scripts/build_ffmpeg.sh windows-x64 (Linux/WSL)')
+        subprocess.run(['bash', str(ROOT / 'scripts' / 'build_ffmpeg.sh'), target], check=True)
+    shutil.copy2(vendor / ('ffmpeg' + EXE), TOOLS / ('ffmpeg' + EXE))
+    (TOOLS / ('ffmpeg' + EXE)).chmod(0o755)
+    for licence in vendor.glob('LICENSE-*.txt'):
+        shutil.copy2(licence, TOOLS / licence.name)
+    (TOOLS / ('ffprobe' + EXE)).unlink(missing_ok=True)   # left over from 6.0.2 and older
 
 
 def fetch(url):

@@ -1,17 +1,21 @@
 """End-to-end tests of the backend. Run with the bundled Python:
     python/bin/python3 -I tests/test_backend.py      (Windows: python\\python.exe)
 A local HTTP server replaces YouTube; needs tools/ (run setup first).
+The bundled ffmpeg cannot generate media, so the samples are in tests/media/.
 """
 import functools
 import http.server
 import json
 import os
 import queue
+import re
+import shutil
 import subprocess
 import sys
 import tempfile
 import threading
 import unittest
+import wave
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -97,18 +101,17 @@ class BackendTest(unittest.TestCase):
         base = Path(cls.tmp.name)
         cls.web = base / 'web'
         cls.web.mkdir()
-        run = functools.partial(subprocess.run, check=True, capture_output=True)
-        run([FFMPEG, '-y', '-f', 'lavfi', '-i', 'testsrc=size=320x240:rate=25', '-f', 'lavfi',
-             '-i', 'sine', '-t', '3', '-c:v', 'mpeg4', '-c:a', 'aac', str(cls.web / 'clip.mp4')])
-        run([FFMPEG, '-y', '-f', 'lavfi', '-i', 'sine', '-t', '120', str(cls.web / 'slow.wav')])
-        run([FFMPEG, '-y', '-f', 'lavfi', '-i', 'color=red:size=640x360', '-frames:v', '1',
-             str(cls.web / 'thumb.jpg')])
+        for sample in (ROOT / 'tests' / 'media').iterdir():
+            shutil.copy(sample, cls.web)
+        with wave.open(str(cls.web / 'slow.wav'), 'wb') as audio:      # 120 s of silence
+            audio.setparams((1, 2, 44100, 0, 'NONE', 'not compressed'))
+            audio.writeframes(bytes(2 * 44100 * 120))
         cls.server = http.server.ThreadingHTTPServer(
             ('127.0.0.1', 0), functools.partial(Quiet, directory=str(cls.web)))
         threading.Thread(target=cls.server.serve_forever, daemon=True).start()
         cls.base = f'http://127.0.0.1:{cls.server.server_port}/'
         (cls.web / 'page.html').write_text(
-            f'<html><head><title>100% $HOME: Test</title><meta property="og:image" content="{cls.base}thumb.jpg">'
+            f'<html><head><title>100% $HOME: Test</title><meta property="og:image" content="{cls.base}cover.webp">'
             f'</head><body><video src="{cls.base}clip.mp4" type="video/mp4"></video></body></html>')
         cls.out = base / 'out'
         cls.b = Backend(base / 'data')
@@ -123,11 +126,10 @@ class BackendTest(unittest.TestCase):
         cls.tmp.cleanup()
 
     def probe(self, path):
-        """Stream and format information from ffprobe."""
-        probe = FFMPEG.replace('ffmpeg', 'ffprobe')
-        out = subprocess.run([probe, '-v', 'error', '-show_streams', '-show_format', '-of', 'json',
-                              str(path)], capture_output=True, text=True, check=True).stdout
-        return json.loads(out)
+        """Stream types and metadata as printed by 'ffmpeg -i'."""
+        text = subprocess.run([FFMPEG, '-hide_banner', '-i', str(path)], capture_output=True,
+                              text=True, encoding='utf-8', errors='replace').stderr
+        return set(re.findall(r'Stream #.*?: (Video|Audio):', text)), text
 
     def quick(self, mode, url):
         """Run a quick download and return its events."""
@@ -156,9 +158,9 @@ class BackendTest(unittest.TestCase):
         video = list((self.out / 'v').iterdir())
         self.assertEqual(len(video), 2, video)
         mp3 = next(p for p in (self.out / 'a').iterdir() if p.suffix == '.mp3')
-        info = self.probe(mp3)
-        self.assertIn('video', {s['codec_type'] for s in info['streams']}, 'cover missing')
-        self.assertIn('page.html', info['format']['tags'].get('comment', ''))
+        streams, text = self.probe(mp3)
+        self.assertIn('Video', streams, 'cover missing')
+        self.assertRegex(text, r'comment +: .*page\.html')
 
     def test_3_pause_cancel_and_update_lock(self):
         """Updates are refused during a download; a paused job can be cancelled."""
@@ -192,6 +194,47 @@ class BackendTest(unittest.TestCase):
         ready, _ = self.b.until(lambda e: e['event'] == 'ready')
         self.assertEqual(ready['config']['language'], 'de')
 
+    def test_6_separate_streams_are_merged(self):
+        """A video-only and an audio-only stream end up in one file."""
+        run = functools.partial(subprocess.run, check=True, capture_output=True)
+        run([FFMPEG, '-y', '-i', str(self.web / 'clip.mp4'), '-an', '-c', 'copy', str(self.web / 'video.mp4')])
+        run([FFMPEG, '-y', '-i', str(self.web / 'clip.mp4'), '-vn', '-c', 'copy', str(self.web / 'audio.m4a')])
+        run([FFMPEG, '-y', '-i', str(self.web / 'clip.webm'), '-an', '-c', 'copy', str(self.web / 'video.webm')])
+        run([FFMPEG, '-y', '-i', str(self.web / 'clip.webm'), '-vn', '-c', 'copy', str(self.web / 'audio.webm')])
+
+        def manifest(name, *streams):
+            sets = ''.join(
+                f'<AdaptationSet mimeType="{mime}"><Representation id="{file}" codecs="{codec}" '
+                f'bandwidth="100000" {extra}><BaseURL>{file}</BaseURL></Representation></AdaptationSet>'
+                for file, mime, codec, extra in streams)
+            (self.web / name).write_text(
+                '<MPD xmlns="urn:mpeg:dash:schema:mpd:2011" type="static" mediaPresentationDuration="PT2S" '
+                f'profiles="urn:mpeg:dash:profile:isoff-on-demand:2011"><Period>{sets}</Period></MPD>')
+
+        size = 'width="320" height="240"'
+        rate = 'audioSamplingRate="48000"'
+        manifest('mp4.mpd', ('video.mp4', 'video/mp4', 'mp4v.20.9', size),
+                 ('audio.m4a', 'audio/mp4', 'mp4a.40.2', rate))
+        manifest('webm.mpd', ('video.webm', 'video/webm', 'vp9', size),
+                 ('audio.webm', 'audio/webm', 'opus', rate))
+        folder = self.out / 'v'
+        for mode, source, ext in (('video_best', 'mp4.mpd', '.mkv'), ('video_mp4_m4a', 'mp4.mpd', '.mp4'),
+                                  ('video_best', 'webm.mpd', '.mkv')):
+            before = set(folder.glob('*'))
+            events = self.quick(mode, self.base + source)
+            new = set(folder.glob('*')) - before
+            self.assertEqual([p.suffix for p in new], [ext], events)
+            self.assertEqual(self.probe(new.pop())[0], {'Video', 'Audio'})
+
+    def test_7_webm_audio_to_opus_and_mp3(self):
+        """YouTube's usual audio format (Opus in WebM) converts to both targets."""
+        folder = self.out / 'a'
+        for mode, ext in (('audio_opus', '.opus'), ('audio_mp3', '.mp3')):
+            before = set(folder.glob('*'))
+            events = self.quick(mode, self.base + 'clip.webm')
+            new = set(folder.glob('*')) - before
+            self.assertEqual([p.suffix for p in new], [ext], events)
+
 
 class HelperTest(unittest.TestCase):
     """Tests of single helper functions."""
@@ -206,25 +249,15 @@ class HelperTest(unittest.TestCase):
         self.assertEqual(naming.safe_name('a/b?. '), 'a_b_')
         self.assertLessEqual(len(naming.safe_name('ä' * 300).encode()), 180)
 
-    def test_static_ffmpeg_paths_exist(self):
-        """Fakes only the download; unpacking and path logic are static-ffmpeg's own."""
-        import zipfile
-        from unittest import mock
-        from static_ffmpeg import run
+    def test_bundled_ffmpeg_has_required_parts(self):
+        """The minimal build can encode MP3/Opus and download over HTTPS."""
         from ytd import tools
-        key = run.get_platform_key()
-        ext = '.exe' if os.name == 'nt' else ''
-
-        def download(url, target):
-            with zipfile.ZipFile(target, 'w') as archive:
-                for name in ('ffmpeg', 'ffprobe'):
-                    archive.writestr(f'{key}/{name}{ext}', 'x')
-            return target
-
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(run, 'download_file', download):
-            for path in tools.fetch_static_ffmpeg(tmp):
-                self.assertTrue(os.path.isfile(path), path)
-                self.assertTrue(Path(path).is_relative_to(tmp), path)
+        self.assertEqual(tools.ffmpeg_path(), FFMPEG)
+        for option, names in (('-encoders', ('libmp3lame', 'libopus', 'mjpeg')), ('-protocols', ('https',))):
+            listed = subprocess.run([FFMPEG, '-hide_banner', option], capture_output=True, text=True,
+                                    check=True).stdout.split()
+            for name in names:
+                self.assertIn(name, listed)
 
 
 class PlaylistTest(unittest.TestCase):

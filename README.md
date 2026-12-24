@@ -1,4 +1,4 @@
-# YouTube Downloader 6.0.2
+# YouTube Downloader 6.1.0
 
 A desktop app for downloading audio and video from YouTube, with playlist and channel support,
 cover-art embedding and free stream selection. Rust/Tauri user interface, Python download logic
@@ -56,8 +56,10 @@ Building requires [Rust](https://rustup.rs) and an internet connection, plus pla
     ./setup.sh
     ./build.sh
 
-`setup` downloads the portable Python, Node.js, FFmpeg and Python packages. The finished package
-is written to `dist/`.
+`setup` downloads the portable Python, Node.js and Python packages. FFmpeg is an own minimal build
+(`scripts/build_ffmpeg.sh`): Linux and macOS compile it during setup, Windows takes it from
+`vendor/ffmpeg/windows-x64/` (CI artifact `ffmpeg-windows-x64`, or cross-compiled on Linux/WSL).
+The finished package is written to `dist/`.
 
 If the scripts are not executable on Linux/macOS: `chmod +x setup.sh build.sh update.sh`
 
@@ -102,7 +104,7 @@ The builds are not signed with a publisher certificate. On first start:
     scripts/, tests/    helper scripts and backend tests
     docs/images/        screenshots, one folder per language
 
-Python and Node.js versions are set in `versions.env`.
+Python, Node.js and FFmpeg versions are set in `versions.env`.
 
 Run the tests (after `setup`):
 

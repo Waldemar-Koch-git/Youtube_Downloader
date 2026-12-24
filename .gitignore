@@ -6,3 +6,5 @@ Downloads/
 src-tauri/target/
 src-tauri/gen/
 __pycache__/
+vendor/
+build-ffmpeg/

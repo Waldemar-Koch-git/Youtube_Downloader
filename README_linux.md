@@ -10,16 +10,17 @@ User manual: [English](https://waldemar-koch-git.github.io/Youtube_Downloader/do
 - To open folders: `xdg-utils`
 
 ## Use
-    tar -xzf YTDownloader-6.0.2-linux-x64.tar.gz
-    ./YTDownloader-6.0.2-linux-x64/yt-downloader
+    tar -xzf YTDownloader-6.1.0-linux-x64.tar.gz
+    ./YTDownloader-6.1.0-linux-x64/yt-downloader
 The folder build stores data in `data/` and `Downloads/` next to the app. The AppImage uses
 `~/.local/share/yt-downloader` and `~/Downloads/YTDownloader`.
 
 ## Build
     sudo apt install build-essential curl file patchelf pkg-config libwebkit2gtk-4.1-dev \
-        libssl-dev librsvg2-dev libgtk-3-dev desktop-file-utils
+        libssl-dev librsvg2-dev libgtk-3-dev desktop-file-utils \
+        nasm cmake zlib1g-dev     # for FFmpeg
     # install Rust via rustup.rs
-    ./setup.sh
+    ./setup.sh     # compiles the minimal FFmpeg once (several minutes)
     ./build.sh
     # optional, needs Node.js with npx and appimagetool:
     APPIMAGETOOL=/path/appimagetool-x86_64.AppImage ./build.sh appimage

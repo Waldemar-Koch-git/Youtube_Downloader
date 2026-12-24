@@ -9,7 +9,7 @@ from importlib import metadata
 
 from . import paths
 
-PACKAGES = ('yt-dlp[default]', 'mutagen', 'static-ffmpeg')
+PACKAGES = ('yt-dlp[default]', 'mutagen')
 _TAG = f'py{sys.version_info.major}{sys.version_info.minor}-'
 
 
@@ -96,7 +96,7 @@ def update(control, log) -> bool:
         if code != 0:
             raise RuntimeError(f'pip failed with exit code {code} (see log)')
         control.run(_python('-c', 'import sys; sys.path.insert(0, sys.argv[1]); '
-                                  'import yt_dlp, yt_dlp_ejs, mutagen, static_ffmpeg', str(target)))
+                                  'import yt_dlp, yt_dlp_ejs, mutagen', str(target)))
         if _installed([str(target)]) == _installed(sys.path):
             return False
         temporary = _root() / 'current.tmp'
