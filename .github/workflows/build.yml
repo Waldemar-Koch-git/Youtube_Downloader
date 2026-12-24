@@ -14,6 +14,9 @@ jobs:
       - uses: actions/checkout@v7
       - run: sudo apt-get update && sudo apt-get install -y gcc-mingw-w64-x86-64 libz-mingw-w64-dev nasm cmake pkg-config
       - run: bash scripts/build_ffmpeg.sh windows-x64
+      - run: bash scripts/build_quickjs.sh windows-x64
+      - uses: actions/upload-artifact@v7
+        with: { name: quickjs-windows-x64, path: vendor/quickjs/windows-x64/, if-no-files-found: error }
       - uses: actions/upload-artifact@v7
         with: { name: ffmpeg-windows-x64, path: vendor/ffmpeg/windows-x64/, if-no-files-found: error }
       - uses: actions/upload-artifact@v7
@@ -26,6 +29,8 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with: { name: ffmpeg-windows-x64, path: vendor/ffmpeg/windows-x64 }
+      - uses: actions/download-artifact@v8
+        with: { name: quickjs-windows-x64, path: vendor/quickjs/windows-x64 }
       - run: call setup.bat
         shell: cmd
       - run: python\python.exe -I -B tests\test_backend.py
@@ -49,14 +54,14 @@ jobs:
           libwebkit2gtk-4.1-dev libssl-dev librsvg2-dev libgtk-3-dev desktop-file-utils
           nasm cmake zlib1g-dev
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v6      # only for the Tauri CLI (AppImage)
-        with: { node-version: 24 }
       - run: |
           curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
       - run: bash setup.sh
       - run: python/bin/python3 -I -B tests/test_backend.py
       - run: bash build.sh
+      - run: . ./versions.env && cargo install tauri-cli --version "^$TAURI_CLI_VERSION" --locked   # AppImage
+        shell: bash
       - run: |
           d=$(echo dist/YTDownloader-*-linux-x64)
           "$d/python/bin/python3" -I -B scripts/smoke.py "$d"

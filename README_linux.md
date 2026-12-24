@@ -10,8 +10,8 @@ User manual: [English](https://waldemar-koch-git.github.io/Youtube_Downloader/do
 - To open folders: `xdg-utils`
 
 ## Use
-    tar -xzf YTDownloader-6.1.0-linux-x64.tar.gz
-    ./YTDownloader-6.1.0-linux-x64/yt-downloader
+    tar -xzf YTDownloader-6.1.1-linux-x64.tar.gz
+    ./YTDownloader-6.1.1-linux-x64/yt-downloader
 The folder build stores data in `data/` and `Downloads/` next to the app. The AppImage uses
 `~/.local/share/yt-downloader` and `~/Downloads/YTDownloader`.
 
@@ -22,7 +22,8 @@ The folder build stores data in `data/` and `Downloads/` next to the app. The Ap
     # install Rust via rustup.rs
     ./setup.sh     # compiles the minimal FFmpeg once (several minutes)
     ./build.sh
-    # optional, needs Node.js with npx and appimagetool:
+    # optional AppImage, needs appimagetool and the Tauri CLI:
+    cargo install tauri-cli --version "^2" --locked
     APPIMAGETOOL=/path/appimagetool-x86_64.AppImage ./build.sh appimage
 
 The build machine’s glibc is the minimum version of the result, so the workflow builds on Ubuntu 22.04.

@@ -118,7 +118,7 @@ def batch(job, url_list, base_opts, dest, prefix, error_policy='ask', resolve_in
     total = len(url_list)
     os.makedirs(dest, exist_ok=True)
     known = naming.scan_stems(dest)
-    job.last_file = None
+    job.files = []   # every file of this batch, to select them in the file manager
     for i, url in enumerate(url_list):
         try:
             control.check()
@@ -141,7 +141,7 @@ def batch(job, url_list, base_opts, dest, prefix, error_policy='ask', resolve_in
             if path:
                 known.add(os.path.splitext(os.path.basename(path))[0])
                 _embed(opts, path, control)
-                job.last_file = path
+                job.files.append(path)
             done.append((info or {}).get('title', url))
         except Exception as exc:
             if control.cancelled.is_set():

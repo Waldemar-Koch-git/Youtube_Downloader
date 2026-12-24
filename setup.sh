@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Downloads the portable Python, Node.js, FFmpeg and Python packages (Linux/macOS).
+# Downloads the portable Python, QuickJS, FFmpeg and Python packages (Linux/macOS).
 # Compatible with the Bash 3.2 shipped with macOS. No system Python is used.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
@@ -27,5 +27,5 @@ if [ ! -x python/bin/python3 ] || [ "$(python/bin/python3 -I -c 'import platform
 fi
 echo "[OK] Portable Python ready"
 
-# Second stage: packages, FFmpeg, Node.js.
+# Second stage: packages, FFmpeg, QuickJS.
 exec python/bin/python3 -I -B scripts/setup_tools.py

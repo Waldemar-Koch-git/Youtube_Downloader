@@ -1,6 +1,8 @@
 // Thin shell: starts the bundled Python backend and forwards JSON lines.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod reveal;
+
 use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
 use std::process::{Child, ChildStdin, Command, Stdio};
@@ -36,7 +38,7 @@ fn app_root() -> Result<PathBuf, String> {
 
 /// Ask the backend to shut down and kill it if it has not ended after 2 s.
 fn stop(mut child: Child, mut stdin: ChildStdin) {
-    // Give the backend a moment to end its FFmpeg/Node children.
+    // Give the backend a moment to end its FFmpeg/QuickJS children.
     let _ = writeln!(stdin, r#"{{"cmd":"shutdown"}}"#);
     drop(stdin);
     for _ in 0..20 {
@@ -113,56 +115,20 @@ fn send(line: String, backend: State<'_, Backend>) -> Result<(), String> {
     writeln!(stdin, "{line}").and_then(|_| stdin.flush()).map_err(|e| e.to_string())
 }
 
-/// Opens the file manager with `file` selected. Returns false if that is not possible.
-fn reveal(file: &std::path::Path) -> bool {
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        // Explorer needs backslashes and quotes around the path only.
-        let path = file.to_string_lossy().replace('/', "\\");
-        return Command::new("explorer")
-            .raw_arg(format!("/select,\"{path}\""))
-            .spawn()
-            .map(|mut child| std::thread::spawn(move || child.wait()))
-            .is_ok();
-    }
-    #[cfg(target_os = "macos")]
-    {
-        return Command::new("open").arg("-R").arg(file).status().is_ok_and(|s| s.success());
-    }
-    #[cfg(not(any(windows, target_os = "macos")))]
-    {
-        use std::os::unix::ffi::OsStrExt;
-        let uri: String = file.as_os_str().as_bytes().iter().map(|&b| {
-            if b.is_ascii_alphanumeric() || b"/-._~".contains(&b) {
-                (b as char).to_string()
-            } else {
-                format!("%{b:02X}")
-            }
-        }).collect();
-        let mut command = Command::new("dbus-send");
-        command.args([
-            "--session", "--print-reply", "--reply-timeout=3000",
-            "--dest=org.freedesktop.FileManager1", "/org/freedesktop/FileManager1",
-            "org.freedesktop.FileManager1.ShowItems",
-        ]);
-        command.arg(format!("array:string:file://{uri}")).arg("string:");
-        if std::env::var_os("APPIMAGE").is_some() {
-            command.env_remove("LD_LIBRARY_PATH");
-        }
-        command.stdout(Stdio::null()).status().is_ok_and(|s| s.success())
-    }
-}
-
-/// Reveals a file, or opens a folder (created if missing).
+/// Selects the downloaded files in the file manager, or opens the folder (created if missing).
 #[tauri::command]
-fn open_folder(path: String) -> Result<(), String> {
+async fn open_folder(path: String, files: Option<Vec<String>>) -> Result<(), String> {
     let mut folder = PathBuf::from(path);
+    let mut files: Vec<PathBuf> = files.unwrap_or_default().into_iter().map(PathBuf::from)
+        .filter(|file| file.is_file())
+        .collect();
+    // A file as path (e.g. from an older caller) is selected in its folder.
     if folder.is_file() {
-        if reveal(&folder) {
-            return Ok(());
-        }
+        files = vec![folder.clone()];
         folder.pop();
+    }
+    if !files.is_empty() && reveal::reveal(&files) {
+        return Ok(());
     }
     std::fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
     let openers: &[&str] = if cfg!(windows) {

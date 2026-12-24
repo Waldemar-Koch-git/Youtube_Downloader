@@ -10,9 +10,9 @@ MODES = {m: T('mode_' + m) for m in
          ('audio_mp3', 'audio_opus', 'video_mp4_m4a', 'video_mp4', 'video_best')}
 
 
-def _message(title: str, *body, folder=None) -> None:
+def _message(title: str, *body, folder=None, files=()) -> None:
     """Show a dialog with translatable title and body in the GUI."""
-    emit('dialog', title=T(title), body=list(body), open_folder=folder)
+    emit('dialog', title=T(title), body=list(body), open_folder=folder, files=list(files))
 
 
 class Flows:
@@ -119,7 +119,9 @@ class Flows:
             emit('pl_status', msg=T('pl_status_loaded', t=pl_title, done=usable, total=count))
             emit('status', msg=T('status_playlist_detected', done=usable, total=count))
             return
-        full = self._extract(url, noplaylist=True)
+        # A single video is already complete here. Asking again would cost a second
+        # round of YouTube requests and JavaScript challenges.
+        full = info if info.get('formats') else self._extract(url, noplaylist=True)
         video, audio = _formats(full)
         emit('analysis', title=[T('video_title_bar', t=full.get('title', ''))],
              video=video, audio=audio, open=['adv'])
@@ -197,10 +199,9 @@ class Flows:
         finally:
             emit('pl_status', msg=T('pl_status_none'))
 
-    def _reveal_target(self, dest):
-        """The last downloaded file, so it gets selected; otherwise its folder."""
-        path = getattr(self, 'last_file', None)
-        return os.path.abspath(path) if path and os.path.isfile(path) else dest
+    def _downloaded_files(self):
+        """Absolute paths of the files of the last batch that still exist."""
+        return [os.path.abspath(p) for p in getattr(self, 'files', ()) if os.path.isfile(p)]
 
     def _report(self, done, skipped, cancelled, dest, *tail):
         """Show the final status and, if anything was loaded, a summary dialog."""
@@ -214,7 +215,8 @@ class Flows:
         if skipped:
             body.append(T('msg_download_skipped_hint', n=len(skipped)))
         _message('title_success', *body, *tail,
-                 folder=self._reveal_target(dest) if self.cfg['open_folder'] else None)
+                 folder=os.path.abspath(dest) if self.cfg['open_folder'] else None,
+                 files=self._downloaded_files() if self.cfg['open_folder'] else ())
 
     def _run(self, url_list, mode, bitrate, prefix, policy='skip') -> bool:
         """Download URLs in a quick mode; return True if cancelled."""

@@ -1,13 +1,14 @@
 """yt-dlp option sets for analysis and for every download mode."""
-from . import naming, tools
+from . import naming, player_cache, tools
 
 
 def base(cfg: dict) -> dict:
-    """Options every yt-dlp call needs (FFmpeg, Node.js, browser cookies)."""
+    """Options every yt-dlp call needs (FFmpeg, QuickJS, browser cookies)."""
     opts = {'ffmpeg_location': tools.ffmpeg_path(), 'quiet': False,
             'no_warnings': False, 'socket_timeout': 20, 'color': 'never'}
-    node = tools.tool('node')
-    opts['js_runtimes'] = {'node': {'path': node}} if node else {}
+    qjs = tools.tool('qjs')
+    opts['js_runtimes'] = {'quickjs': {'path': qjs}} if qjs else {}
+    player_cache.enable(opts)
     browser = cfg.get('cookies_browser', '').strip()
     if browser:
         opts['cookiesfrombrowser'] = (browser, None, None, None)

@@ -238,6 +238,44 @@ class BackendTest(unittest.TestCase):
 
 class HelperTest(unittest.TestCase):
     """Tests of single helper functions."""
+    def test_bundled_quickjs_runs_the_solver_libraries(self):
+        """yt-dlp accepts the bundled QuickJS, and it can run the challenge solver's parser."""
+        from yt_dlp.utils._jsruntime import QuickJsRuntime
+        from yt_dlp_ejs.yt import solver
+        from ytd import tools
+        info = QuickJsRuntime(path=tools.tool('qjs')).info
+        self.assertTrue(info and info.supported, info)
+        with tempfile.TemporaryDirectory() as folder:
+            script = Path(folder) / 'check.js'
+            script.write_text(solver.lib() + '\nconst {meriyah, astring} = lib.lib ?? lib;\n'
+                              'console.log(astring.generate(meriyah.parse("a = b ?? 1")));\n',
+                              encoding='utf-8')
+            result = subprocess.run([info.path, '--script', str(script)], capture_output=True,
+                                    text=True, timeout=120)
+        self.assertEqual((result.returncode, result.stdout.strip()), (0, 'a = b ?? 1;'), result.stderr)
+
+    def test_player_cache_is_used_and_tidied(self):
+        """The prepared player is stored in the data folder; only a few stay."""
+        from unittest import mock
+        from yt_dlp.extractor.youtube.jsc._builtin.ejs import EJSBaseJCP
+        from ytd import paths, player_cache
+        with tempfile.TemporaryDirectory() as folder, \
+                mock.patch.object(paths, 'data_dir', return_value=Path(folder)):
+            opts = {}
+            player_cache.enable(opts)
+            players = Path(opts['cachedir']) / 'challenge-solver'
+            players.mkdir(parents=True)
+            for i in range(5):
+                (players / f'player{i}.json').touch()
+                os.utime(players / f'player{i}.json', (i, i))
+            outdated = Path(folder) / 'cache' / 'yt-dlp-ejs-0.0.0'
+            outdated.mkdir()
+            player_cache.enable({})
+            self.assertEqual(sorted(p.name for p in players.iterdir()),
+                             ['player2.json', 'player3.json', 'player4.json'])
+            self.assertFalse(outdated.exists())
+        self.assertTrue(EJSBaseJCP._ENABLE_PREPROCESSED_PLAYER_CACHE)
+
     def test_urls_and_names(self):
         """URL parsing and file name sanitising."""
         from ytd import naming, urls
@@ -327,6 +365,29 @@ class PlaylistTest(unittest.TestCase):
         """index= picks exactly that playlist entry."""
         self.flows.quick([self.v(1) + '&list=PL1&index=2'], 'video_best')
         self.assertEqual(self.batches[0][0], [self.v(2)])
+
+    def test_success_dialog_lists_all_files(self):
+        """With "open folder" set, every downloaded file is passed on for selection."""
+        files = [Path(self.tmp.name) / name for name in ('a.mp3', 'b.mp3')]
+        for file in files:
+            file.touch()
+        self.state.cfg['open_folder'] = True
+        self.flows.files = [str(file) for file in files] + [str(files[0]) + '.gone']
+        self.flows._report(['a', 'b'], [], False, self.tmp.name)
+        dialog = next(e for e in self.events if e['event'] == 'dialog')
+        self.assertEqual(dialog['open_folder'], os.path.abspath(self.tmp.name))
+        self.assertEqual(dialog['files'], [os.path.abspath(file) for file in files])
+
+    def test_analyze_reads_a_single_video_only_once(self):
+        """The formats of the first answer are used; there is no second request."""
+        from unittest import mock
+        from ytd import engine
+        video = {'title': 'x', 'formats': [{'format_id': '1', 'vcodec': 'avc1', 'acodec': 'none'}]}
+        with mock.patch.object(engine, 'extract', return_value=video) as extract:
+            self.flows.analyze([self.v(1)])
+        self.assertEqual(extract.call_count, 1)
+        analysis = next(e for e in self.events if e['event'] == 'analysis')
+        self.assertEqual(len(analysis['video']), 1)
 
 
 if __name__ == '__main__':

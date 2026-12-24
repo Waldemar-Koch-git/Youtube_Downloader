@@ -142,8 +142,8 @@ const events = {
     if (video) { $('#vstream').selectedIndex = 0; $('#astream').selectedIndex = 0; }
   },
   pl_status({ msg }) { state.plStatus = msg; $('#plstatus').textContent = tr(msg); },
-  dialog({ title, body, open_folder: folder }) {
-    notify(title.key, body, () => folder && openFolder(folder));
+  dialog({ title, body, open_folder: folder, files }) {
+    notify(title.key, body, () => folder && openFolder(folder, files));
   },
   ask(m) {
     const reply = (result) => send('reply', { ask_id: m.ask_id, result });
@@ -331,8 +331,8 @@ function askMultiUrl(m, reply) {
 }
 
 /* ---------- user actions ---------- */
-// Open a folder or reveal a file in the file manager.
-const openFolder = (path) => invoke('open_folder', { path })
+// Open a folder; with files, select them in the file manager.
+const openFolder = (path, files = []) => invoke('open_folder', { path, files })
   .catch(() => notify('title_cannot_open', [{ key: 'msg_no_file_manager' }]));
 
 // Keep changed settings and pass them to the backend.

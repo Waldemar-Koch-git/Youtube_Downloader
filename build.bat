@@ -7,7 +7,7 @@ for /f "usebackq eol=# tokens=1,* delims==" %%A in ("versions.env") do set "%%A=
 rem Setup must have run before.
 if not exist "python\python.exe" goto :NeedSetup
 if not exist "tools\ffmpeg.exe" goto :NeedSetup
-if not exist "tools\node.exe" goto :NeedSetup
+if not exist "tools\qjs.exe" goto :NeedSetup
 
 rem Compile the Tauri shell.
 cargo build --release --locked --manifest-path src-tauri\Cargo.toml
@@ -20,6 +20,7 @@ if exist "%OUT%" rmdir /s /q "%OUT%"
 mkdir "%OUT%\backend\ytd" "%OUT%\scripts"
 xcopy /e /i /q /y python "%OUT%\python" >nul || goto :Failed
 xcopy /e /i /q /y tools "%OUT%\tools" >nul || goto :Failed
+python\python.exe -I -B scripts\slim.py "%OUT%\python" || goto :Failed
 copy /y backend\worker.py "%OUT%\backend\" >nul || goto :Failed
 copy /y backend\ytd\*.py "%OUT%\backend\ytd\" >nul || goto :Failed
 copy /y src-tauri\target\release\yt-downloader.exe "%OUT%\" >nul || goto :Failed

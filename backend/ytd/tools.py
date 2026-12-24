@@ -1,4 +1,4 @@
-"""Bundled Node.js / FFmpeg and version information. PATH is never searched."""
+"""Bundled QuickJS / FFmpeg and version information. PATH is never searched."""
 import os
 import platform
 import subprocess
@@ -42,13 +42,14 @@ def _first_line(cmd) -> str:
 
 def versions() -> dict:
     """Versions of the app and its components for the GUI."""
-    node, ffmpeg = tool('node'), ffmpeg_path()
+    qjs, ffmpeg = tool('qjs'), ffmpeg_path()
     return {
         'app': VERSION,
         'python': platform.python_version(),
         'yt-dlp': _dist('yt-dlp'),
         'yt-dlp-ejs': _dist('yt-dlp-ejs'),
         'mutagen': _dist('mutagen'),
-        'node': _first_line([node, '--version']).lstrip('v') if node else '-',
+        # qjs has no --version; the first line of --help is "QuickJS version <date>".
+        'quickjs': _first_line([qjs, '--help']).rpartition(' ')[2] if qjs else '-',
         'ffmpeg': (_first_line([ffmpeg, '-version']).split() + ['-'] * 3)[2],
     }

@@ -66,7 +66,7 @@ class Control:
 
 
 def _track_ytdlp_processes() -> None:
-    """Let cancel() reach the FFmpeg/Node processes started by yt-dlp."""
+    """Let cancel() reach the FFmpeg/QuickJS processes started by yt-dlp."""
     original = yt_dlp.utils.Popen.__init__
 
     def init(self, *args, **kwargs):

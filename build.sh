@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Builds the distributable package for the current platform into dist/.
 #   ./build.sh            portable folder (Linux) or .app (macOS)
-#   ./build.sh appimage   Linux only: AppImage (needs npx and appimagetool, see README_linux.md)
+#   ./build.sh appimage   Linux only: AppImage (needs tauri-cli and appimagetool, see README_linux.md)
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 . ./versions.env
-[ -x python/bin/python3 ] && [ -x tools/ffmpeg ] && [ -x tools/node ] || { echo "[ERROR] Run ./setup.sh first."; exit 1; }
+[ -x python/bin/python3 ] && [ -x tools/ffmpeg ] && [ -x tools/qjs ] || { echo "[ERROR] Run ./setup.sh first."; exit 1; }
 cargo build --release --locked --manifest-path src-tauri/Cargo.toml
 # Compiled Tauri shell
 bin=src-tauri/target/release/yt-downloader
@@ -14,6 +14,7 @@ mkdir -p dist
 copy_runtime() {  # $1 = destination folder
     mkdir -p "$1"
     cp -R python tools "$1/"
+    python/bin/python3 -I -B scripts/slim.py "$1/python"
     mkdir -p "$1/backend/ytd"
     cp backend/worker.py "$1/backend/"
     cp backend/ytd/*.py "$1/backend/ytd/"
@@ -44,8 +45,10 @@ Darwin)
 Linux)
     if [ "${1:-}" = appimage ]; then
         tool="${APPIMAGETOOL:?Set APPIMAGETOOL to the appimagetool AppImage}"
+        cargo tauri --version >/dev/null 2>&1 ||
+            { echo "[ERROR] Run: cargo install tauri-cli --version '^$TAURI_CLI_VERSION' --locked"; exit 1; }
         rm -rf src-tauri/target/release/bundle/appimage
-        APPIMAGE_EXTRACT_AND_RUN=1 npx --yes "@tauri-apps/cli@$TAURI_CLI_VERSION" build --bundles appimage
+        APPIMAGE_EXTRACT_AND_RUN=1 cargo tauri build --bundles appimage
         appdir=$(find src-tauri/target/release/bundle/appimage -maxdepth 1 -name '*.AppDir' | head -n1)
         copy_runtime "$appdir/usr/lib/yt-downloader"
         rm -f src-tauri/target/release/bundle/appimage/*.AppImage

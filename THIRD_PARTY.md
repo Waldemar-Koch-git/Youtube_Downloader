@@ -5,7 +5,7 @@ The packages contain third-party software. Its licences apply independently of t
 | Component | Licence | Source |
 |---|---|---|
 | Python (python-build-standalone) | PSF and others, texts in `python/` | github.com/astral-sh/python-build-standalone |
-| Node.js | MIT and others, `tools/LICENSE-node.txt` | nodejs.org |
+| QuickJS | MIT, `tools/LICENSE-quickjs.txt` | bellard.org/quickjs |
 | FFmpeg (own minimal build, `scripts/build_ffmpeg.sh`) | LGPL-2.1+ (Linux: LGPL-3.0+), `tools/LICENSE-ffmpeg.txt` | ffmpeg.org |
 | LAME (in ffmpeg) | LGPL, `tools/LICENSE-lame.txt` | lame.sourceforge.io |
 | Opus (in ffmpeg) | BSD, `tools/LICENSE-opus.txt` | opus-codec.org |

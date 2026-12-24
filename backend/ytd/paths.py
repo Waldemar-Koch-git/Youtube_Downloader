@@ -60,5 +60,5 @@ def default_download_dir(kind: str) -> str:
 
 
 def tools_dir() -> Path:
-    """Folder with the bundled FFmpeg and Node.js."""
+    """Folder with the bundled FFmpeg and QuickJS."""
     return app_root() / 'tools'

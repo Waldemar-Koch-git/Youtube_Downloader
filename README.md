@@ -1,10 +1,10 @@
-# YouTube Downloader 6.1.0
+# YouTube Downloader 6.1.1
 
 A desktop app for downloading audio and video from YouTube, with playlist and channel support,
 cover-art embedding and free stream selection. Rust/Tauri user interface, Python download logic
 ([yt-dlp](https://github.com/yt-dlp/yt-dlp)).
 
-Python, Node.js and FFmpeg are bundled with the built app. Nothing has to be installed separately
+Python, QuickJS and FFmpeg are bundled with the built app. Nothing has to be installed separately
 to use it (except the system components listed under [Requirements](#requirements)).
 
 > Only download content you are allowed to download. Respect copyright and YouTube's Terms of Service.
@@ -56,9 +56,10 @@ Building requires [Rust](https://rustup.rs) and an internet connection, plus pla
     ./setup.sh
     ./build.sh
 
-`setup` downloads the portable Python, Node.js and Python packages. FFmpeg is an own minimal build
-(`scripts/build_ffmpeg.sh`): Linux and macOS compile it during setup, Windows takes it from
-`vendor/ffmpeg/windows-x64/` (CI artifact `ffmpeg-windows-x64`, or cross-compiled on Linux/WSL).
+`setup` downloads the portable Python and Python packages. FFmpeg (own minimal build,
+`scripts/build_ffmpeg.sh`) and QuickJS (`scripts/build_quickjs.sh`) are compiled during setup on
+Linux and macOS. Windows takes them from `vendor/ffmpeg/windows-x64/` and `vendor/quickjs/windows-x64/`
+(CI artifacts `ffmpeg-windows-x64` and `quickjs-windows-x64`, or cross-compiled on Linux/WSL).
 The finished package is written to `dist/`.
 
 If the scripts are not executable on Linux/macOS: `chmod +x setup.sh build.sh update.sh`
@@ -104,7 +105,7 @@ The builds are not signed with a publisher certificate. On first start:
     scripts/, tests/    helper scripts and backend tests
     docs/images/        screenshots, one folder per language
 
-Python, Node.js and FFmpeg versions are set in `versions.env`.
+Python, QuickJS and FFmpeg versions are set in `versions.env`.
 
 Run the tests (after `setup`):
 

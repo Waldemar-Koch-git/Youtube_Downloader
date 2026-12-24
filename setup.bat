@@ -1,7 +1,7 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
 cd /d "%~dp0"
-rem Downloads the portable Python, Node.js, FFmpeg and packages. No system Python is used.
+rem Downloads the portable Python, QuickJS, FFmpeg and packages. No system Python is used.
 
 for /f "usebackq eol=# tokens=1,* delims==" %%A in ("versions.env") do set "%%A=%%B"
 set "TRIPLE=x86_64-pc-windows-msvc"
@@ -28,7 +28,7 @@ del /q "%ARCHIVE%" >nul 2>&1
 
 :Tools
 echo [OK] Portable Python ready
-rem Second stage: packages, FFmpeg, Node.js.
+rem Second stage: packages, FFmpeg, QuickJS.
 python\python.exe -I -B scripts\setup_tools.py
 if errorlevel 1 goto :Failed
 if not defined CI pause
