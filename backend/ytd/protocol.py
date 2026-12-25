@@ -51,3 +51,19 @@ def lines():
 def T(key: str, **params) -> dict:
     """A translatable text; the GUI renders it in the active language."""
     return {'key': key, 'params': params}
+
+
+# The events sent from many places. All go through emit().
+def status(key: str, reset: bool = False, **params) -> None:
+    """Status line; reset also clears the progress bar."""
+    emit('status', msg=T(key, **params), **({'reset': True} if reset else {}))
+
+
+def pl_status(key: str, **params) -> None:
+    """Status line of the playlist section."""
+    emit('pl_status', msg=T(key, **params))
+
+
+def dialog(title: str, *body, folder=None, files=()) -> None:
+    """Message box; title is a text key, body a list of translatable texts."""
+    emit('dialog', title=T(title), body=list(body), open_folder=folder, files=list(files))

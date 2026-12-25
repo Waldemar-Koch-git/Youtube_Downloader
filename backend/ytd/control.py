@@ -1,13 +1,13 @@
 """Pause/cancel state of one running job, including its child processes."""
 import subprocess
-import sys
 import threading
 import weakref
 
 import yt_dlp.utils
 
+from .tools import NO_WINDOW
+
 _current = threading.local()
-_NO_WINDOW = {'creationflags': subprocess.CREATE_NO_WINDOW} if sys.platform == 'win32' else {}
 
 
 class Cancelled(yt_dlp.utils.DownloadCancelled):
@@ -52,7 +52,7 @@ class Control:
 
     def popen(self, cmd, **kwargs):
         """Like subprocess.Popen, without a console window and tracked."""
-        proc = subprocess.Popen(cmd, **_NO_WINDOW, **kwargs)
+        proc = subprocess.Popen(cmd, **NO_WINDOW, **kwargs)
         self.track(proc)
         return proc
 

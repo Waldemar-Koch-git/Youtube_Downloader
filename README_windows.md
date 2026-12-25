@@ -19,7 +19,7 @@ The EXE is not signed. On the SmartScreen message: “More info”, “Run anywa
 ## Build
     setup.bat
     build.bat
-Result: `dist\YTDownloader-6.1.1-windows-x64.zip`
+Result: `dist\YTDownloader-6.2.0-windows-x64.zip`
 
 ## Notes
 - Cookies from Chrome or Edge often cannot be read on Windows; Firefox is usually more reliable.

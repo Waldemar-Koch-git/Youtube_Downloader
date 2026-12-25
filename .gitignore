@@ -8,4 +8,3 @@ src-tauri/gen/
 __pycache__/
 vendor/
 build-ffmpeg/
-ReleasesBackup/

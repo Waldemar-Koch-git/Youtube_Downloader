@@ -68,7 +68,7 @@ pub fn reveal(files: &[PathBuf]) -> bool {
 #[cfg(not(any(windows, target_os = "macos")))]
 pub fn reveal(files: &[PathBuf]) -> bool {
     use std::os::unix::ffi::OsStrExt;
-    use std::process::{Command, Stdio};
+    use std::process::Stdio;
 
     let uris: Vec<String> = files.iter().map(|file| {
         let path: String = file.as_os_str().as_bytes().iter().map(|&b| {
@@ -80,7 +80,7 @@ pub fn reveal(files: &[PathBuf]) -> bool {
         }).collect();
         format!("file://{path}")
     }).collect();
-    let mut command = Command::new("dbus-send");
+    let mut command = crate::external("dbus-send");
     command.args([
         "--session", "--print-reply", "--reply-timeout=3000",
         "--dest=org.freedesktop.FileManager1", "/org/freedesktop/FileManager1",
@@ -88,8 +88,5 @@ pub fn reveal(files: &[PathBuf]) -> bool {
     ]);
     // Commas are percent-encoded above, so they only separate the entries.
     command.arg(format!("array:string:{}", uris.join(","))).arg("string:");
-    if std::env::var_os("APPIMAGE").is_some() {
-        command.env_remove("LD_LIBRARY_PATH");
-    }
     command.stdout(Stdio::null()).status().is_ok_and(|s| s.success())
 }

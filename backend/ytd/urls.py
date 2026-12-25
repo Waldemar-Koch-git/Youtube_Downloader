@@ -1,10 +1,8 @@
-"""YouTube URL and playlist entry helpers (no network access)."""
+"""YouTube URL helpers (no network access)."""
 from urllib.parse import parse_qs, urlparse
 
 from .naming import safe_name
 
-_UNAVAILABLE = {'[deleted video]', '[private video]', '[unavailable]',
-                '[privates video]', '[gelöschtes video]'}
 _CHANNEL_MARKERS = ('/@', '/channel/', '/c/', '/user/')
 
 
@@ -54,58 +52,6 @@ def channel_name(url: str) -> str:
     return 'channel'
 
 
-def entry_url(entry: dict) -> str:
-    """Video URL of a playlist entry."""
-    url = entry.get('webpage_url') or entry.get('url') or ''
-    if url.startswith('http'):
-        return url
-    if entry.get('id'):
-        return f"https://www.youtube.com/watch?v={entry['id']}"
-    return url
-
-
-def deduplicate(entries: list) -> list:
-    """Remove empty and duplicate entries, keeping the order."""
-    seen, unique = set(), []
-    for entry in entries:
-        if not entry:
-            continue
-        key = video_id_of((entry.get('id') or entry.get('url')
-                           or entry.get('webpage_url') or '').strip())
-        if key and key not in seen:
-            seen.add(key)
-            unique.append(entry)
-    return unique
-
-
-def flatten_channel(info: dict) -> list:
-    """Flatten the nested entry lists of a channel."""
-    result = []
-    for entry in info.get('entries') or []:
-        if entry is None:
-            continue
-        if entry.get('entries') is not None:
-            result.extend(flatten_channel(entry))
-        else:
-            result.append(entry)
-    return result
-
-
-def resolve_entry(entries: list, parsed: dict):
-    """Video URL inside a playlist: by index= first, then by v=."""
-    if not entries:
-        return None
-    if parsed['index'] is not None and 0 < parsed['index'] <= len(entries):
-        return entry_url(entries[parsed['index'] - 1])
-    if parsed['video_id']:
-        for entry in entries:
-            if video_id_of((entry.get('id') or entry.get('url') or '').strip()) == parsed['video_id']:
-                return entry_url(entry)
-    return None
-
-
-def is_unavailable(entry: dict) -> bool:
-    """Is the entry deleted, private or otherwise unusable?"""
-    title = (entry.get('title') or '').lower().strip()
-    return (title in _UNAVAILABLE or not entry.get('id')
-            or title.startswith(('[deleted', '[private', '[unavailable')))
+def playlist_url(list_id: str) -> str:
+    """URL of a playlist."""
+    return f'https://www.youtube.com/playlist?list={list_id}'

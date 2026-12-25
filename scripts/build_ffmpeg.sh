@@ -70,7 +70,8 @@ fi
 
 if [ ! -f "$pre/lib/libmp3lame.a" ]; then
     echo "[ACTION] LAME..."
-    (cd lame && ./configure ${host[@]+"${host[@]}"} --prefix="$pre" --disable-shared --disable-frontend \
+    # LAME's configure leaves CFLAGS empty, which would build the encoder unoptimised.
+    (cd lame && CFLAGS=-O3 ./configure ${host[@]+"${host[@]}"} --prefix="$pre" --disable-shared --disable-frontend \
         --disable-decoder >/dev/null && make -j"$jobs" >/dev/null 2>&1 && make install >/dev/null)
 fi
 if [ ! -f "$pre/lib/libopus.a" ]; then

@@ -14,9 +14,11 @@ from ytd import protocol  # noqa: E402  (must run before anything prints)
 def main() -> None:
     """Set up stdio and user packages, then run the command loop."""
     protocol.take_over_stdio()
-    from ytd import paths, updater
+    from ytd import config, paths, updater
     updater.activate()               # user-updated packages before "import yt_dlp"
     try:
+        # Sent before the slow yt-dlp import, so the GUI can show the settings at once.
+        protocol.emit('ready', config=config.load(), platform=sys.platform)
         from ytd.service import Service
         Service().run()
     except Exception as exc:         # e.g. broken update overlay

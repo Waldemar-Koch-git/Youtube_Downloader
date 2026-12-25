@@ -3,6 +3,7 @@
 
 mod reveal;
 
+use std::ffi::OsStr;
 use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
 use std::process::{Child, ChildStdin, Command, Stdio};
@@ -36,6 +37,15 @@ fn app_root() -> Result<PathBuf, String> {
         .ok_or_else(|| "backend/worker.py not found".to_string())
 }
 
+/// A program of the system; it must not see the libraries bundled with the AppImage.
+pub(crate) fn external(program: impl AsRef<OsStr>) -> Command {
+    let mut command = Command::new(program);
+    if std::env::var_os("APPIMAGE").is_some() {
+        command.env_remove("LD_LIBRARY_PATH");
+    }
+    command
+}
+
 /// Ask the backend to shut down and kill it if it has not ended after 2 s.
 fn stop(mut child: Child, mut stdin: ChildStdin) {
     // Give the backend a moment to end its FFmpeg/QuickJS children.
@@ -64,7 +74,7 @@ async fn start_backend(app: AppHandle, backend: State<'_, Backend>) -> Result<()
     if !python.is_file() {
         return Err(format!("Bundled Python not found: {}. Run the setup script.", python.display()));
     }
-    let mut command = Command::new(python);
+    let mut command = external(python);
     command
         .args(["-I", "-B", "-u", "-X", "utf8"])
         .arg(root.join("backend/worker.py"))
@@ -72,9 +82,6 @@ async fn start_backend(app: AppHandle, backend: State<'_, Backend>) -> Result<()
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    if std::env::var_os("APPIMAGE").is_some() {
-        command.env_remove("LD_LIBRARY_PATH");
-    }
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -139,11 +146,8 @@ async fn open_folder(path: String, files: Option<Vec<String>>) -> Result<(), Str
         &["xdg-open", "gvfs-open", "exo-open", "nautilus", "dolphin", "thunar"]
     };
     for opener in openers {
-        let mut command = Command::new(opener);
+        let mut command = external(opener);
         command.arg(&folder);
-        if std::env::var_os("APPIMAGE").is_some() {
-            command.env_remove("LD_LIBRARY_PATH");
-        }
         if let Ok(mut child) = command.spawn() {
             std::thread::spawn(move || child.wait());
             return Ok(());

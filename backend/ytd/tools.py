@@ -1,5 +1,4 @@
 """Bundled QuickJS / FFmpeg and version information. PATH is never searched."""
-import os
 import platform
 import subprocess
 import sys
@@ -8,6 +7,8 @@ from importlib import metadata
 from . import VERSION, paths
 
 _EXE = '.exe' if sys.platform == 'win32' else ''
+# Keyword arguments for subprocess, so that no console window pops up on Windows.
+NO_WINDOW = {'creationflags': subprocess.CREATE_NO_WINDOW} if sys.platform == 'win32' else {}
 
 
 def tool(name: str):
@@ -32,9 +33,8 @@ def _dist(name: str) -> str:
 def _first_line(cmd) -> str:
     """First output line of a command, or '-' if it fails."""
     try:
-        flags = {'creationflags': subprocess.CREATE_NO_WINDOW} if _EXE else {}
         out = subprocess.run(cmd, capture_output=True, text=True, timeout=15,
-                             stdin=subprocess.DEVNULL, **flags).stdout
+                             stdin=subprocess.DEVNULL, **NO_WINDOW).stdout
         return out.splitlines()[0].strip()
     except (OSError, subprocess.SubprocessError, IndexError):
         return '-'

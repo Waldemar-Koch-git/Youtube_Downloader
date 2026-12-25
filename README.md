@@ -1,4 +1,4 @@
-# YouTube Downloader 6.1.1
+# YouTube Downloader 6.2.0
 
 A desktop app for downloading audio and video from YouTube, with playlist and channel support,
 cover-art embedding and free stream selection. Rust/Tauri user interface, Python download logic
@@ -99,11 +99,26 @@ The builds are not signed with a publisher certificate. On first start:
 ## Development
 
     backend/worker.py   backend entry point
-    backend/ytd/        download logic, options, updater, configuration
-    ui/                 HTML/CSS/JavaScript, texts in ui/i18n.js
+    backend/ytd/        download logic (see below), updater, configuration
+    ui/                 HTML/CSS/JavaScript: main.js, dialogs.js, texts in i18n.js
     src-tauri/          Rust shell
     scripts/, tests/    helper scripts and backend tests
     docs/images/        screenshots, one folder per language
+
+### Backend structure
+
+| Module | Base class → specialisations | Purpose |
+|---|---|---|
+| `jobs.py`, `info_jobs.py`, `download_jobs.py` | `Job` → `UrlJob` → `AnalyzeJob`, `PlaylistEditJob`, `DownloadJob` → `QuickJob`, `CustomJob`, `PlaylistDownloadJob`; `UpdateJob` | one class per GUI command |
+| `profiles.py` | `Profile` → `AudioProfile`, `VideoProfile` → one class per download kind | format, folder, conversion, container |
+| `covers.py` | `CoverWriter` → `Mp3Cover`, `OpusCover`, `Mp4Cover`, `MkvCover` | cover art per file type |
+| `engine.py` | `Batch` | downloads a list of URLs with one profile |
+| `playlist.py`, `formats.py`, `urls.py`, `naming.py` | | playlist data, stream lists, URL and file name helpers |
+
+- **New quick mode:** add a profile class to `MODES` in `profiles.py`, the key to `MODES` in
+  `ui/dialogs.js`, and the texts `mode_…`, `qd_btn_…`, `qd_loading_…` in `ui/i18n.js`.
+- **New cover format:** add a `CoverWriter` subclass to `WRITERS` in `covers.py`.
+- **New command:** subclass `Job`, set `command` and `lane`, and add it to `JOBS` in `service.py`.
 
 Python, QuickJS and FFmpeg versions are set in `versions.env`.
 

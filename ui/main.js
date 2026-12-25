@@ -4,8 +4,6 @@ const tauri = window.__TAURI__;
 const { invoke } = tauri.core;
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
-const MODES = ['audio_mp3', 'audio_opus', 'video_mp4_m4a', 'video_mp4', 'video_best'];
-const BITRATES = ['320', '256', '192', '160', '128', '96', '64'];
 const CHECKS = ['open_folder', 'write_tags', 'write_thumbnail'];
 const FIELDS = ['audio_path', 'video_path', 'mp3_bitrate', 'cookies_browser'];
 
@@ -76,8 +74,7 @@ function send(cmd, data = {}) {
 // (Re)start the Python process and initialise it.
 async function startBackend() {
   state.stderr = [];
-  dialogs.length = 0;
-  if ($('#dlg').open) $('#dlg').close();
+  Dialog.reset();
   try {
     await invoke('start_backend');
     await send('init');
@@ -147,10 +144,18 @@ const events = {
   },
   ask(m) {
     const reply = (result) => send('reply', { ask_id: m.ask_id, result });
-    ({ playlist: askPlaylist, multiurl: askMultiUrl, continue: askContinue })[m.kind](m, reply);
+    const kinds = {
+      playlist: () => new PlaylistDialog(m, reply),
+      multiurl: () => new MultiUrlDialog(m, reply),
+      continue: () => new Confirm(t('msg_error_at_url', { u: m.url, err: m.error }), reply),
+    };
+    kinds[m.kind]().open();
   },
   log({ line }) { log(line); },
-  restart_required({ msg }) { notify('title_note', [msg], startBackend, true); },
+  restart_required({ msg }) {
+    Dialog.reset();                       // queued questions of the old backend are obsolete
+    notify('title_note', [msg], startBackend);
+  },
   fatal({ error }) { notify('title_error', [error]); },
 };
 
@@ -161,174 +166,8 @@ function log(line) {
   box.scrollTop = box.scrollHeight;
 }
 
-/* ---------- dialogs: one at a time ---------- */
-const dialogs = [];
-// Queue a dialog; build(dlg, done) fills it and returns the Escape action.
-function showDialog(build) {
-  dialogs.push(build);
-  if (dialogs.length === 1) nextDialog();
-}
-// Show the first queued dialog.
-function nextDialog() {
-  const dlg = $('#dlg');
-  dlg.replaceChildren();
-  let finished = false;
-  const done = (after) => {
-    if (finished) return;
-    finished = true;
-    dlg.close();
-    dialogs.shift();
-    if (after) after();
-    if (dialogs.length) nextDialog();
-  };
-  const onEscape = dialogs[0](dlg, done);
-  dlg.oncancel = (e) => { e.preventDefault(); done(onEscape); };
-  dlg.showModal();
-}
-
-// Titles and messages can contain text from the internet: textContent only.
-// Create a DOM element with properties and children.
-function el(tag, props = {}, ...children) {
-  const node = Object.assign(document.createElement(tag), props);
-  node.append(...children);
-  return node;
-}
-// Translated button.
-const button = (key, onclick, className = '') => el('button', { textContent: t(key), onclick, className });
-const actions = (...buttons) => el('div', { className: 'row actions' }, ...buttons);
-
-// Message with OK button; "first" discards the queued dialogs.
-function notify(titleKey, body, after, first) {
-  const build = (dlg, done) => {
-    dlg.append(el('h3', { textContent: t(titleKey) }),
-      el('p', { textContent: tr(body), dir: 'auto' }),
-      actions(button('btn_ok', () => done(after), 'primary')));
-    return after;
-  };
-  if (first) dialogs.length = 0;
-  showDialog(build);
-}
-
-// After a failed download: continue or stop?
-function askContinue({ url, error }, reply) {
-  showDialog((dlg, done) => {
-    dlg.append(el('h3', { textContent: t('title_error') }),
-      el('p', { textContent: t('msg_error_at_url', { u: url, err: error }) }),
-      actions(button('btn_no', () => done(() => reply(false))),
-        button('btn_yes', () => done(() => reply(true)), 'primary')));
-    return () => reply(false);
-  });
-}
-
-// Mode and bitrate selection; bitrate '0' means maximum.
-function settingsBox(mode, bitrate, useMax) {
-  const modeSelect = el('select', {}, ...MODES.map((m) => new Option(t(`mode_${m}`), m)));
-  modeSelect.value = mode;
-  const rate = el('select', {}, ...BITRATES.map((b) => new Option(`${b} kbps`, b)));
-  rate.value = BITRATES.includes(bitrate) ? bitrate : '320';
-  const kind = el('select', {}, new Option(t('radio_fixed_bitrate'), 'fixed'), new Option(t('radio_max_bitrate'), 'max'));
-  kind.value = useMax || !BITRATES.includes(bitrate) ? 'max' : 'fixed';
-  const label = el('span');
-  const row = el('div', { className: 'row' }, label, kind, rate);
-  const sync = () => {
-    row.hidden = !modeSelect.value.startsWith('audio');
-    label.textContent = t(modeSelect.value === 'audio_mp3' ? 'lbl_mp3_bitrate' : 'lbl_opus_bitrate');
-    rate.disabled = kind.value === 'max';
-  };
-  modeSelect.onchange = kind.onchange = sync;
-  sync();
-  const node = el('fieldset', {}, el('legend', { textContent: t('dlg_cfg_frame_title') }),
-    el('div', { className: 'row' }, el('span', { textContent: t('lbl_mode') }), modeSelect), row);
-  return { node, values: () => ({ mode: modeSelect.value, bitrate: kind.value === 'max' ? '0' : rate.value }) };
-}
-
-// Searchable checkbox list with select all / none / invert.
-function selection(rows) {
-  const list = el('div', { className: 'list' });
-  const items = rows.map((r) => {
-    const box = el('input', { type: 'checkbox', checked: r.checked });
-    const line = el('label', { className: r.cls || '' }, box,
-      el('span', { textContent: r.text, dir: 'auto' }), el('small', { textContent: r.side || '' }));
-    list.append(line);
-    return { box, line, ...r };
-  });
-  const count = el('span');
-  const visible = el('span', { className: 'hint' });
-  const update = () => {
-    count.textContent = t('n_of_total_selected', { n: items.filter((i) => i.box.checked).length, total: items.length });
-  };
-  const set = (fn) => () => { items.forEach((i) => { i.box.checked = fn(i); }); update(); };
-  const search = el('input', { type: 'search' });
-  search.oninput = () => {
-    const q = search.value.toLowerCase();
-    let n = 0;
-    items.forEach((i) => { i.line.hidden = !i.text.toLowerCase().includes(q); n += !i.line.hidden; });
-    visible.textContent = q ? t('filter_visible', { visible: n, total: items.length }) : '';
-  };
-  list.onchange = update;
-  update();
-  const tools = el('div', { className: 'row' }, button('sel_all', set(() => true)), button('sel_none', set(() => false)),
-    button('sel_invert', set((i) => !i.box.checked)), count);
-  const searchRow = el('div', { className: 'row' }, el('span', { textContent: t('search_label') }), search, visible);
-  return {
-    nodes: [searchRow, tools, list], tools, set,
-    chosen: () => items.flatMap((i, n) => (i.box.checked ? [n] : [])),
-  };
-}
-
-// Dialog for choosing playlist entries.
-function askPlaylist(m, reply) {
-  showDialog((dlg, done) => {
-    const rows = m.entries.map((e, i) => {
-      const icons = (e.done.includes('audio') ? ' 🎵' : '') + (e.done.includes('video') ? ' 🎬' : '');
-      const secs = Math.round(e.duration || 0);
-      const time = secs ? `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}` : '';
-      return {
-        text: `${i + 1}.  ${e.title || t('entry_default_title', { i: i + 1 })}`
-          + (e.unavailable ? t('entry_unavailable_suffix') : icons),
-        side: time, unavailable: e.unavailable,
-        cls: e.unavailable ? 'bad' : icons ? 'done' : '',
-        checked: m.checked ? m.checked.includes(i) : !e.unavailable && !icons,
-      };
-    });
-    const sel = selection(rows);
-    sel.tools.append(button('sel_only_downloadable', sel.set((i) => !i.unavailable)));
-    const settings = settingsBox(m.mode, m.bitrate, true);
-    const doneCount = m.entries.filter((e) => e.done.length && !e.unavailable).length;
-    const cancel = () => reply({ ok: false, checked: sel.chosen() });
-    const ok = () => {
-      const indices = sel.chosen();
-      if (!indices.length) { error.textContent = t('msg_select_one_entry'); return; }
-      done(() => reply({ ok: true, indices, checked: indices, ...settings.values() }));
-    };
-    const error = el('p', { className: 'hint' });
-    dlg.append(
-      el('h3', { textContent: t('dlg_playlist_title', { prefix: t('pl_title_prefix', { t: m.title || t('pl_title_unknown') }) }) }),
-      el('p', { textContent: t('pl_header_count', { n: m.entries.length }) + (doneCount ? t('pl_header_done', { n: doneCount }) : '') }),
-      ...sel.nodes, settings.node, error,
-      actions(button('btn_dialog_cancel', () => done(cancel)), button('btn_remember_selection', ok, 'primary')));
-    return cancel;
-  });
-}
-
-// Dialog shown for a quick download of several URLs.
-function askMultiUrl(m, reply) {
-  showDialog((dlg, done) => {
-    const sel = selection(m.urls.map((u) => ({ text: u, checked: true })));
-    const settings = settingsBox(m.mode, m.bitrate, false);
-    const error = el('p', { className: 'hint' });
-    const ok = () => {
-      const chosen = sel.chosen().map((i) => m.urls[i]);
-      if (!chosen.length) { error.textContent = t('msg_select_one_url'); return; }
-      done(() => reply({ urls: chosen, ...settings.values() }));
-    };
-    dlg.append(el('h3', { textContent: t('dlg_multi_title') }),
-      el('p', { textContent: t('multi_url_header', { n: m.urls.length }) }),
-      ...sel.nodes, settings.node, error,
-      actions(button('btn_dialog_cancel', () => done(() => reply(null))), button('btn_start_download', ok, 'primary')));
-    return () => reply(null);
-  });
-}
+// Message box with an OK button; 'after' runs when it is closed.
+const notify = (titleKey, body, after) => new Notice(titleKey, body, after).open();
 
 /* ---------- user actions ---------- */
 // Open a folder; with files, select them in the file manager.
@@ -360,6 +199,17 @@ function openSectionsForUrls() {
 function needUrls(cmd, data, message = 'msg_no_url_entered') {
   if (!urls().length) return notify('title_error', [{ key: message }]);
   return send(cmd, { urls: urls(), ...data });
+}
+
+// Controls that follow from the lists in dialogs.js.
+function build() {
+  $('.quick').append(...MODES.map((mode) => {
+    const b = el('button', { className: `${mode.split('_')[0]} job` });
+    b.dataset.mode = mode;
+    b.dataset.t = `qd_btn_${mode}`;       // the text is set by render()
+    return b;
+  }));
+  $('#mp3_bitrate').append(...BITRATES.map((b) => new Option(b)));
 }
 
 // Connect all controls with their actions.
@@ -443,6 +293,7 @@ function wire() {
 
 // Register the backend listeners and start the backend.
 async function main() {
+  build();
   wire();
   render();
   await tauri.event.listen('backend', ({ payload }) => {

@@ -7,16 +7,20 @@ from . import paths
 
 log = logging.getLogger(__name__)
 
+# All settings with their default values; the type of the default is the type of the setting.
 SCHEMA = {
-    'audio_path': ('str', ''), 'video_path': ('str', ''),
-    'audio_to_mp3': ('bool', True), 'audio_format': ('str', 'original'),
-    'video_to_mp4': ('bool', True), 'video_format': ('str', 'original'),
-    'mp3_bitrate': ('str', '320'), 'open_folder': ('bool', False),
-    'write_tags': ('bool', True), 'write_thumbnail': ('bool', True),
-    'cookies_browser': ('str', ''), 'playlist_mode': ('str', 'audio_mp3'),
-    'playlist_bitrate': ('str', '0'), 'language': ('str', 'en'),
-    'theme': ('str', 'auto'),
+    'audio_path': '', 'video_path': '',
+    'audio_to_mp3': True, 'audio_format': 'original',
+    'video_to_mp4': True, 'video_format': 'original',
+    'mp3_bitrate': '320', 'open_folder': False,
+    'write_tags': True, 'write_thumbnail': True,
+    'cookies_browser': '', 'playlist_mode': 'audio_mp3',
+    'playlist_bitrate': '0', 'language': 'en',
+    'theme': 'auto',
 }
+_PATHS = {'audio_path': 'audio', 'video_path': 'video'}
+_BOOLS = {'1': True, 'true': True, 'yes': True, 'ja': True,
+          '0': False, 'false': False, 'no': False, 'nein': False}
 
 
 def config_file():
@@ -37,13 +41,10 @@ def _read(file) -> dict:
                 key, raw = key.strip(), raw.strip()
                 if key not in SCHEMA:
                     continue
-                if SCHEMA[key][0] == 'bool':
-                    if raw.lower() in ('1', 'true', 'yes', 'ja'):
-                        result[key] = True
-                    elif raw.lower() in ('0', 'false', 'no', 'nein'):
-                        result[key] = False
-                else:
+                if not isinstance(SCHEMA[key], bool):
                     result[key] = raw
+                elif raw.lower() in _BOOLS:
+                    result[key] = _BOOLS[raw.lower()]
     except (OSError, UnicodeError) as exc:
         log.warning('Cannot read configuration %s: %s', file, exc)
     return result
@@ -51,10 +52,9 @@ def _read(file) -> dict:
 
 def _with_defaults(values: dict) -> dict:
     """Complete the values with defaults."""
-    cfg = {key: default for key, (_, default) in SCHEMA.items()}
-    cfg.update(values)
-    cfg['audio_path'] = cfg['audio_path'] or paths.default_download_dir('audio')
-    cfg['video_path'] = cfg['video_path'] or paths.default_download_dir('video')
+    cfg = {**SCHEMA, **values}
+    for key, kind in _PATHS.items():
+        cfg[key] = cfg[key] or paths.default_download_dir(kind)
     return cfg
 
 
@@ -68,12 +68,12 @@ def save(cfg: dict) -> None:
     """Write the settings atomically; errors are only logged."""
     lines = ['# YouTube Downloader - configuration file',
              '# Format:  key = value     Boolean values: true / false', '']
-    for key, (typ, default) in SCHEMA.items():
+    for key, default in SCHEMA.items():
         value = cfg.get(key, default)
         # Default folders are stored empty so a portable folder can be moved.
-        if key in ('audio_path', 'video_path') and value == paths.default_download_dir(key[:5]):
+        if key in _PATHS and value == paths.default_download_dir(_PATHS[key]):
             value = ''
-        if typ == 'bool':
+        if isinstance(default, bool):
             value = 'true' if value else 'false'
         value = str(value).replace('\r', ' ').replace('\n', ' ')
         lines.append(f'{key} = {value}')

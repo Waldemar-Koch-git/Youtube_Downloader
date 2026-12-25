@@ -38,13 +38,7 @@
   <!-- Quick download -->
   <details id="sec-qd" open>
     <summary data-t="sec_qd_title"></summary>
-    <div class="quick">
-      <button class="audio job" data-mode="audio_mp3" data-t="qd_btn_audio_mp3"></button>
-      <button class="audio job" data-mode="audio_opus" data-t="qd_btn_audio_opus"></button>
-      <button class="video job" data-mode="video_mp4_m4a" data-t="qd_btn_video_mp4_m4a"></button>
-      <button class="video job" data-mode="video_mp4" data-t="qd_btn_video_mp4"></button>
-      <button class="video job" data-mode="video_best" data-t="qd_btn_video_best"></button>
-    </div>
+    <div class="quick"></div>
     <p class="hint" data-t="qd_info1"></p>
     <p class="hint" data-t="qd_info2"></p>
   </details>
@@ -83,7 +77,7 @@
         <label><input type="radio" name="audio_format" value="opus"><span data-t="radio_opus"></span></label>
         <label><input type="radio" name="audio_format" value="mp3"><span data-t="radio_mp3"></span></label>
         <label id="bitratebox"><span data-t="lbl_bitrate_inline"></span>
-          <select id="mp3_bitrate"><option>320</option><option>256</option><option>192</option><option>160</option><option>128</option><option>96</option><option>64</option></select>
+          <select id="mp3_bitrate"></select>
           <span data-t="lbl_kbps"></span></label>
         <label><input type="checkbox" id="noaudio"><span data-t="chk_ignore_audio"></span></label>
       </div>
@@ -131,9 +125,10 @@
   </div>
 </div>
 
-<!-- Shared dialog, filled by main.js -->
+<!-- Shared dialog, filled by dialogs.js -->
 <dialog id="dlg"></dialog>
 <script src="i18n.js"></script>
+<script src="dialogs.js"></script>
 <script src="main.js"></script>
 </body>
 </html>

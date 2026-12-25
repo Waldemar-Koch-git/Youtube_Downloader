@@ -10,8 +10,8 @@ User manual: [English](https://waldemar-koch-git.github.io/Youtube_Downloader/do
 - To open folders: `xdg-utils`
 
 ## Use
-    tar -xzf YTDownloader-6.1.1-linux-x64.tar.gz
-    ./YTDownloader-6.1.1-linux-x64/yt-downloader
+    tar -xzf YTDownloader-6.2.0-linux-x64.tar.gz
+    ./YTDownloader-6.2.0-linux-x64/yt-downloader
 The folder build stores data in `data/` and `Downloads/` next to the app. The AppImage uses
 `~/.local/share/yt-downloader` and `~/Downloads/YTDownloader`.
 

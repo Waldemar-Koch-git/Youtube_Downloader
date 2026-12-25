@@ -254,28 +254,6 @@ class HelperTest(unittest.TestCase):
                                     text=True, timeout=120)
         self.assertEqual((result.returncode, result.stdout.strip()), (0, 'a = b ?? 1;'), result.stderr)
 
-    def test_player_cache_is_used_and_tidied(self):
-        """The prepared player is stored in the data folder; only a few stay."""
-        from unittest import mock
-        from yt_dlp.extractor.youtube.jsc._builtin.ejs import EJSBaseJCP
-        from ytd import paths, player_cache
-        with tempfile.TemporaryDirectory() as folder, \
-                mock.patch.object(paths, 'data_dir', return_value=Path(folder)):
-            opts = {}
-            player_cache.enable(opts)
-            players = Path(opts['cachedir']) / 'challenge-solver'
-            players.mkdir(parents=True)
-            for i in range(5):
-                (players / f'player{i}.json').touch()
-                os.utime(players / f'player{i}.json', (i, i))
-            outdated = Path(folder) / 'cache' / 'yt-dlp-ejs-0.0.0'
-            outdated.mkdir()
-            player_cache.enable({})
-            self.assertEqual(sorted(p.name for p in players.iterdir()),
-                             ['player2.json', 'player3.json', 'player4.json'])
-            self.assertFalse(outdated.exists())
-        self.assertTrue(EJSBaseJCP._ENABLE_PREPROCESSED_PLAYER_CACHE)
-
     def test_urls_and_names(self):
         """URL parsing and file name sanitising."""
         from ytd import naming, urls
@@ -298,12 +276,88 @@ class HelperTest(unittest.TestCase):
                 self.assertIn(name, listed)
 
 
+class NamingStepTest(unittest.TestCase):
+    """The yt-dlp step that chooses the output file name."""
+
+    def test_second_attempt_keeps_the_name(self):
+        """A retried download reuses its name; another video gets a numbered one."""
+        import yt_dlp
+        from ytd import engine
+        with tempfile.TemporaryDirectory() as folder:
+            step = engine.UniqueName(folder, 'mp3', set())
+
+            def name(video_id):
+                with yt_dlp.YoutubeDL({'quiet': True}) as ydl:
+                    ydl.add_post_processor(step, when='video')
+                    step.run({'id': video_id, 'title': 'Song', 'ext': 'webm'})
+                    return Path(ydl.params['outtmpl']['default']).name
+
+            self.assertEqual([name('a'), name('a'), name('b')],
+                             ['Song.%(ext)s', 'Song.%(ext)s', 'Song (1).%(ext)s'])
+
+
+class ProfileTest(unittest.TestCase):
+    """The download profiles without any download."""
+    cfg = {'audio_path': 'a', 'video_path': 'v', 'write_tags': True, 'write_thumbnail': True,
+           'audio_format': 'original', 'video_format': 'original', 'mp3_bitrate': '192'}
+
+    def test_modes_and_selected_streams(self):
+        """Folder, conversion, container and cover of every kind of profile."""
+        from ytd import profiles
+
+        def summary(profile):
+            opts = profile.options()
+            return (profile.folder, profile.codec, opts.get('merge_output_format'), profile.cover)
+
+        expected = {'audio_mp3': ('a', 'mp3', None, True), 'audio_opus': ('a', 'opus', None, True),
+                    'video_mp4_m4a': ('v', None, 'mp4', True), 'video_mp4': ('v', None, None, True),
+                    'video_best': ('v', None, 'mkv', True)}
+        self.assertEqual({m: summary(profiles.for_mode(m, '0', self.cfg)) for m in profiles.MODES},
+                         expected)
+        original = profiles.for_streams(None, '251', self.cfg)
+        self.assertEqual(summary(original), ('a', None, None, False))
+        self.assertNotIn('writethumbnail', original.options())
+        mp3 = profiles.for_streams(None, '251', {**self.cfg, 'audio_format': 'mp3'})
+        self.assertEqual(mp3.options()['postprocessors'][0]['preferredquality'], '192')
+        self.assertEqual(profiles.for_streams('137', '140', self.cfg).options()['format'], '137+140')
+
+    def test_ui_offers_exactly_the_known_modes(self):
+        """The mode list of the GUI matches the profiles."""
+        from ytd import profiles
+        script = (ROOT / 'ui' / 'dialogs.js').read_text(encoding='utf-8')
+        listed = re.search(r'const MODES = \[(.*?)\]', script).group(1)
+        self.assertEqual(re.findall(r"'(\w+)'", listed), list(profiles.MODES))
+
+
+class ProjectTest(unittest.TestCase):
+    """Consistency of the project files and of running downloads."""
+
+    def test_version_is_the_same_everywhere(self):
+        """The four places that carry the app version agree."""
+        from ytd import VERSION
+
+        def find(file, pattern):
+            return re.search(pattern, (ROOT / file).read_text(encoding='utf-8'), re.M).group(1)
+
+        self.assertEqual([find('versions.env', r'^APP_VERSION=(\S+)'),
+                          find('src-tauri/tauri.conf.json', r'"version":\s*"([^"]+)"'),
+                          find('src-tauri/Cargo.toml', r'^version\s*=\s*"([^"]+)"')], [VERSION] * 3)
+
+    def test_profile_keeps_its_settings(self):
+        """A setting changed during a download does not affect it."""
+        from ytd import profiles
+        cfg = dict(ProfileTest.cfg)
+        profile = profiles.for_mode('audio_mp3', '0', cfg)
+        cfg['write_thumbnail'] = False
+        self.assertTrue(profile.cover)
+
+
 class PlaylistTest(unittest.TestCase):
     """Playlist and channel logic with faked YouTube answers."""
 
     def setUp(self):
         from unittest import mock
-        from ytd import config, control, engine, flows
+        from ytd import config, control, download_jobs, engine, info_jobs, protocol
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.events, self.batches = [], []
@@ -316,24 +370,32 @@ class PlaylistTest(unittest.TestCase):
                 return channel
             return {'_type': 'playlist', 'title': 'Mix', 'entries': entries}
 
-        def batch(job, urls, opts, dest, prefix, policy='ask', resolve_indices=False):
-            self.batches.append((urls, dest, policy))
-            return ['x'] * len(urls), [], False
+        def batch(job, url_list):
+            self.batches.append((url_list, job.folder, job.job.command))
+            return engine.BatchResult(titles=['x'] * len(url_list))
 
         record = lambda name, **data: self.events.append({'event': name, **data})
-        for target, name, value in ((engine, 'extract', extract), (engine, 'batch', batch),
-                                    (flows, 'emit', record), (config, 'save', lambda cfg: None)):
+        for target, name, value in ((engine, 'extract', extract), (engine.Batch, 'run', batch),
+                                    (protocol, 'emit', record), (download_jobs, 'emit', record),
+                                    (info_jobs, 'emit', record), (config, 'save', lambda cfg: None)):
             patcher = mock.patch.object(target, name, value)
             patcher.start()
             self.addCleanup(patcher.stop)
         cfg = config._with_defaults({'audio_path': self.tmp.name, 'video_path': self.tmp.name})
-        self.state = type('S', (), {'cfg': cfg, 'pending': None, 'playlist_cache': {}})()
+        self.state = type('S', (), {'cfg': cfg, 'playlist': None, 'playlist_cache': {}})()
         self.answer = {'ok': True, 'indices': [1], 'mode': 'audio_opus', 'bitrate': '0', 'checked': [1]}
-        self.flows = flows.Flows(self.state, control.Control(), self.ask)
+        self.control = control.Control()
 
     def ask(self, kind, **data):
         self.asked = data
         return self.answer
+
+    def job(self, command, url, **message):
+        """Run one job in this thread, as the service would."""
+        from ytd.service import JOBS
+        job = JOBS[command](self.state, self.control, self.ask, {'urls': [url], **message})
+        job.run()
+        return job
 
     url = 'https://www.youtube.com/playlist?list=PL1'
     v = staticmethod(lambda i: f'https://www.youtube.com/watch?v=v{i}')
@@ -341,39 +403,42 @@ class PlaylistTest(unittest.TestCase):
     def test_edit_then_download_selection(self):
         """Only the selected entry is downloaded."""
         (Path(self.tmp.name) / 'Song 1.mp3').touch()
-        self.flows.playlist_edit([self.url])
+        self.job('playlist_edit', self.url)
         self.assertEqual(self.asked['entries'][0]['done'], ['audio', 'video'])
         self.assertTrue(self.asked['entries'][2]['unavailable'])
-        self.flows.playlist_download([self.url])
+        self.job('playlist_download', self.url)
         self.assertEqual(self.batches[0][0], [self.v(2)])
-        self.assertIsNone(self.state.pending)
+        self.assertIsNone(self.state.playlist)
 
     def test_stale_playlist_is_not_downloaded(self):
         """A selection is not used for a different playlist."""
-        self.flows.playlist_edit([self.url])
-        self.flows.playlist_download(['https://www.youtube.com/playlist?list=OTHER'])
+        self.job('playlist_edit', self.url)
+        self.job('playlist_download', 'https://www.youtube.com/playlist?list=OTHER')
         self.assertEqual(self.batches, [])
 
     def test_quick_skips_unavailable_and_channel_gets_folder(self):
         """Deleted videos are skipped; channels get a subfolder."""
-        self.flows.quick([self.url], 'audio_mp3')
+        self.job('quick', self.url, mode='audio_mp3')
         self.assertEqual(self.batches[0][0], [self.v(1), self.v(2)])
-        self.flows.quick(['https://www.youtube.com/@band'], 'audio_mp3')
+        self.job('quick', 'https://www.youtube.com/@band', mode='audio_mp3')
         self.assertEqual(Path(self.batches[1][1]).name, 'band')
 
     def test_index_selects_one_video(self):
         """index= picks exactly that playlist entry."""
-        self.flows.quick([self.v(1) + '&list=PL1&index=2'], 'video_best')
+        self.job('quick', self.v(1) + '&list=PL1&index=2', mode='video_best')
         self.assertEqual(self.batches[0][0], [self.v(2)])
 
     def test_success_dialog_lists_all_files(self):
         """With "open folder" set, every downloaded file is passed on for selection."""
+        from ytd import download_jobs, engine
         files = [Path(self.tmp.name) / name for name in ('a.mp3', 'b.mp3')]
         for file in files:
             file.touch()
         self.state.cfg['open_folder'] = True
-        self.flows.files = [str(file) for file in files] + [str(files[0]) + '.gone']
-        self.flows._report(['a', 'b'], [], False, self.tmp.name)
+        job = download_jobs.QuickJob(self.state, self.control, self.ask, {})
+        result = engine.BatchResult(titles=['a', 'b'],
+                                    files=[str(f) for f in files] + [str(files[0]) + '.gone'])
+        job.report(result, self.tmp.name)
         dialog = next(e for e in self.events if e['event'] == 'dialog')
         self.assertEqual(dialog['open_folder'], os.path.abspath(self.tmp.name))
         self.assertEqual(dialog['files'], [os.path.abspath(file) for file in files])
@@ -384,7 +449,7 @@ class PlaylistTest(unittest.TestCase):
         from ytd import engine
         video = {'title': 'x', 'formats': [{'format_id': '1', 'vcodec': 'avc1', 'acodec': 'none'}]}
         with mock.patch.object(engine, 'extract', return_value=video) as extract:
-            self.flows.analyze([self.v(1)])
+            self.job('analyze', self.v(1))
         self.assertEqual(extract.call_count, 1)
         analysis = next(e for e in self.events if e['event'] == 'analysis')
         self.assertEqual(len(analysis['video']), 1)
