@@ -17,6 +17,11 @@ SCHEMA = {
     'cookies_browser': '', 'playlist_mode': 'audio_mp3',
     'playlist_bitrate': '0', 'language': 'en',
     'theme': 'auto',
+    # Preferred languages (the "template"); lists are comma separated codes, first = preferred.
+    'pref_audio': '', 'pref_audio_force': False, 'pref_audio_original': False,
+    'pref_subs': '', 'pref_subs_force': False, 'pref_subs_original': False,
+    'pref_subs_mode': 'embed',       # or 'srt'
+    'quick_use_prefs': False,        # apply the template to the quick download buttons
 }
 _PATHS = {'audio_path': 'audio', 'video_path': 'video'}
 _BOOLS = {'1': True, 'true': True, 'yes': True, 'ja': True,

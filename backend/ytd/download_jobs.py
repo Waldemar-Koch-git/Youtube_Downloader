@@ -1,7 +1,7 @@
 """The three ways to download: quick modes, chosen streams, playlist selection."""
 import os
 
-from . import engine, playlist, profiles, urls
+from . import engine, playlist, profiles, tracks, urls
 from .jobs import PlaylistCancelMixin, UrlJob, mode_name
 from .protocol import T, dialog, emit, pl_status, status
 
@@ -13,6 +13,7 @@ class DownloadJob(UrlJob):
     the default is to skip the URL.
     """
     lane = 'download'
+    wish = None                      # tracks.Wish; None: original audio only
 
     def resolve_url(self, url: str) -> str:
         """Last chance to change a URL before it is downloaded."""
@@ -31,7 +32,7 @@ class DownloadJob(UrlJob):
         download is named.
         """
         folder = folder or profile.folder
-        result = engine.Batch(self, profile, folder, prefix).run(url_list)
+        result = engine.Batch(self, profile, folder, prefix, self.wish).run(url_list)
         if summary is None and len(result.titles) == 1:
             summary = T('msg_download_success_single', title=result.titles[0])
         self.report(result, folder, summary)
@@ -55,10 +56,33 @@ class DownloadJob(UrlJob):
             body.append(T('msg_download_skipped_hint', n=len(result.skipped)))
         if summary:
             body.append(summary)
+        body += note_texts(result.notes)
         show = self.cfg['open_folder']
         files = [os.path.abspath(p) for p in result.files if os.path.isfile(p)] if show else []
         dialog('title_success', *body, folder=os.path.abspath(folder) if show else None,
                files=files)
+
+
+def _language_list(codes) -> list:
+    """Language names, rendered by the GUI."""
+    result = []
+    for code in sorted(codes):
+        result += [', ', T('lang_original') if code == tracks.ORIGINAL else {'lang': code}]
+    return result[1:]
+
+
+def note_texts(notes: dict) -> list:
+    """The hints of a batch for the success dialog."""
+    texts = []
+    for hint in ('missing_audio', 'missing_subs', 'failed_subs'):
+        if hint in notes:
+            texts.append(T(f'note_{hint}', langs=_language_list(notes[hint])))
+    if 'audio_no_subs' in notes:
+        texts.append(T('note_audio_no_subs'))
+    if 'compat' in notes:
+        texts.append(T('note_compat', codec=', '.join(sorted(notes['compat']))))
+    # one paragraph per hint
+    return [['\n', text] for text in texts]
 
 
 class CustomJob(DownloadJob):
@@ -72,6 +96,11 @@ class CustomJob(DownloadJob):
             dialog('title_error', T('msg_need_single_url_stream'))
             return
         profile = profiles.for_streams(video_id, audio_id, self.cfg)
+        choice = self.message.get('languages')
+        if choice:
+            self.wish = tracks.Wish.from_message(choice, self.cfg)
+            if not audio_id:
+                self.wish.audio = []             # "ignore audio"
         status('status_download_running', reset=True)
         self.download(url_list, profile, T('hook_loading_generic'))
 
@@ -103,6 +132,8 @@ class PlaylistDownloadJob(PlaylistCancelMixin, DownloadJob):
             dialog('title_empty', T('msg_no_urls_to_download'))
             return
         self.state.playlist = None
+        if choice.get('languages'):
+            self.wish = tracks.Wish.from_message(choice['languages'], self.cfg)
         pl_status('pl_status_downloading')
         try:
             self.download_mode(chosen, choice['mode'], choice['bitrate'],
@@ -132,6 +163,8 @@ class QuickJob(DownloadJob):
             url_list, mode, bitrate = answer['urls'], answer['mode'], answer['bitrate']
             prefix = mode_name(mode)
         self.settings = (mode, bitrate, prefix)     # used by every batch of this job
+        if self.cfg.get('quick_use_prefs'):
+            self.wish = tracks.Wish.from_config(self.cfg)
 
         if len(url_list) == 1 and self.loaded_playlist(url_list[0]):
             self._from_loaded_playlist(url_list[0])

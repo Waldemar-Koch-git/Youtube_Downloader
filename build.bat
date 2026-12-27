@@ -28,6 +28,7 @@ copy /y update.bat "%OUT%\" >nul
 copy /y scripts\update.py "%OUT%\scripts\" >nul
 copy /y README_windows.md "%OUT%\" >nul
 copy /y THIRD_PARTY.md "%OUT%\" >nul
+xcopy /e /i /q /y docs "%OUT%\docs" >nul || goto :Failed
 "%SystemRoot%\System32\tar.exe" -a -c -f "dist\%NAME%.zip" -C dist "%NAME%"
 if errorlevel 1 goto :Failed
 echo [DONE] dist\%NAME%.zip

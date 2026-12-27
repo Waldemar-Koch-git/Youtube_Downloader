@@ -235,6 +235,157 @@ class BackendTest(unittest.TestCase):
             new = set(folder.glob('*')) - before
             self.assertEqual([p.suffix for p in new], [ext], events)
 
+    def language_source(self):
+        """A DASH manifest with one video, German and English audio and subtitles."""
+        run = functools.partial(subprocess.run, check=True, capture_output=True)
+        clip = str(self.web / 'clip.mp4')
+        run([FFMPEG, '-y', '-i', clip, '-an', '-c', 'copy', str(self.web / 'ml_video.mp4')])
+        sets = ['<AdaptationSet mimeType="video/mp4"><Representation id="v" codecs="mp4v.20.9" '
+                'bandwidth="100000" width="320" height="240"><BaseURL>ml_video.mp4</BaseURL>'
+                '</Representation></AdaptationSet>']
+        for code in ('en', 'de'):
+            run([FFMPEG, '-y', '-i', clip, '-vn', '-c', 'copy', str(self.web / f'ml_{code}.m4a')])
+            (self.web / f'ml_{code}.vtt').write_text(
+                f'WEBVTT\n\n00:00:00.000 --> 00:00:01.000\ntext-{code}\n', encoding='utf-8')
+            sets.append(f'<AdaptationSet mimeType="audio/mp4" lang="{code}"><Representation id="a-{code}" '
+                        'codecs="mp4a.40.2" bandwidth="100000" audioSamplingRate="48000">'
+                        f'<BaseURL>ml_{code}.m4a</BaseURL></Representation></AdaptationSet>')
+            sets.append(f'<AdaptationSet mimeType="text/vtt" lang="{code}"><Representation id="s-{code}" '
+                        f'bandwidth="100"><BaseURL>ml_{code}.vtt</BaseURL></Representation></AdaptationSet>')
+        (self.web / 'ml.mpd').write_text(
+            '<MPD xmlns="urn:mpeg:dash:schema:mpd:2011" type="static" mediaPresentationDuration="PT2S" '
+            f'profiles="urn:mpeg:dash:profile:isoff-on-demand:2011"><Period>{"".join(sets)}</Period></MPD>')
+        return self.base + 'ml.mpd'
+
+    def language_download(self, mode, **settings):
+        """Quick download with the given template; returns new files and the dialog text."""
+        source = self.language_source()
+        out = Path(self.tmp.name) / 'ml' / str(len(list(Path(self.tmp.name).glob('ml/*'))))
+        values = {'audio_path': str(out), 'video_path': str(out), 'quick_use_prefs': True,
+                  'pref_audio': 'de,en', 'pref_audio_force': True, 'pref_audio_original': False,
+                  'pref_subs': '', 'pref_subs_force': False, 'pref_subs_original': False,
+                  'pref_subs_mode': 'embed', 'audio_format': 'original', 'video_format': 'original'}
+        self.b.send('config', values={**values, **settings})
+        events = self.quick(mode, source)
+        done = [e for e in events if e['event'] == 'dialog' and e['title']['key'] == 'title_success']
+        self.assertTrue(done, events)
+        return sorted(out.iterdir()), json.dumps(done[0]['body'])
+
+    def test_8_1_template_off_takes_one_track(self):
+        """Without the checkbox the template is ignored."""
+        files, _ = self.language_download('video_best', quick_use_prefs=False, pref_subs='de')
+        self.assertEqual(len(files), 1, files)
+        _, text = self.probe(files[0])
+        self.assertEqual(text.count('Audio:'), 1, text)
+        self.assertNotIn('Subtitle:', text)
+
+    def test_8_2_tracks_and_subtitles_are_embedded(self):
+        """Both languages end up tagged in one MKV; the first preference is the default."""
+        files, _ = self.language_download('video_best', pref_subs='de,en', pref_subs_force=True)
+        self.assertEqual([f.suffix for f in files], ['.mkv'])
+        _, text = self.probe(files[0])
+        self.assertRegex(text, r'\(ger\): Audio:.*\(default\)')
+        self.assertIn('(eng): Audio:', text)
+        self.assertRegex(text, r'\(ger\): Subtitle:.*\(default\)')
+        self.assertIn('(eng): Subtitle:', text)
+
+    def test_8_3_mp4_with_opus_gives_a_hint(self):
+        """All tracks are converted to Opus; the chosen container stays."""
+        files, body = self.language_download('video_mp4_m4a', audio_format='opus', pref_subs='de')
+        self.assertEqual([f.suffix for f in files], ['.mp4'])
+        _, text = self.probe(files[0])
+        self.assertEqual(text.count('Audio: opus'), 2, text)
+        self.assertIn('Subtitle: mov_text', text)
+        self.assertIn('note_compat', body)
+
+    def test_8_4_srt_files(self):
+        """Subtitles as files next to the video; no temporary files remain."""
+        files, _ = self.language_download('video_best', pref_subs='de,en', pref_subs_mode='srt')
+        names = [f.name for f in files]
+        self.assertEqual(sorted(f.suffix for f in files), ['.mkv', '.srt', '.srt'], names)
+        german = next(f for f in files if f.name.endswith('.de.srt'))
+        self.assertIn('text-de', german.read_text(encoding='utf-8'))
+
+    def test_8_5_one_audio_file_per_language(self):
+        """MP3 downloads with two languages give two tagged files."""
+        files, _ = self.language_download('audio_mp3')
+        self.assertEqual([f.name[-8:] for f in files], ['[de].mp3', '[en].mp3'], files)
+        from mutagen.id3 import ID3
+        self.assertEqual([str(ID3(f)['TLAN']) for f in files], ['ger', 'eng'])
+
+    def test_8_7_opus_keeps_its_title(self):
+        """The language tag of an Opus file does not replace the video's title."""
+        files, _ = self.language_download('audio_opus', pref_audio='de')
+        self.assertEqual([f.suffix for f in files], ['.opus'])
+        text = self.probe(files[0])[1]
+        self.assertRegex(text, r'\((ger|deu)\): Audio: opus')
+        self.assertRegex(text, r'title\s*: ml\b')
+
+    def test_8_6_missing_language_falls_back(self):
+        """A missing audio language gives the original, missing subtitles are left out."""
+        files, body = self.language_download('video_best', pref_audio='fr', pref_subs='fr')
+        _, text = self.probe(files[0])
+        self.assertEqual(text.count('Audio:'), 1, text)
+        self.assertNotIn('Subtitle:', text)
+        self.assertIn('note_missing_audio', body)
+        self.assertIn('note_missing_subs', body)
+
+    def test_8_8_choice_after_analysis(self):
+        """Analysis lists the tracks; an own choice is used for the chosen streams."""
+        source = self.language_source()
+        out = Path(self.tmp.name) / 'own'
+        self.b.send('config', values={'audio_path': str(out), 'video_path': str(out),
+                                     'audio_format': 'original', 'video_format': 'mkv',
+                                     'pref_audio': 'de', 'pref_subs': ''})
+        self.b.send('analyze', urls=[source])
+        analysis = next(e for e in self.b.finished('info') if e['event'] == 'analysis')
+        self.assertEqual({t['code'] for t in analysis['tracks']['audio']}, {'de', 'en'})
+        self.assertEqual(analysis['preset']['audio'], ['de'])
+        german = next(t['id'] for t in analysis['tracks']['subs'] if t['code'] == 'de')
+        video = analysis['video'][0]['id']
+        audio = next(s['id'] for s in analysis['audio'] if s['lang'] == 'en')
+        self.b.send('custom', urls=[source], video_id=video, audio_id=audio,
+                    languages={'audio': ['en', 'de'], 'subs': [german], 'sub_mode': 'embed'})
+        events = self.b.finished()
+        files = list(out.iterdir())
+        self.assertEqual([f.suffix for f in files], ['.mkv'], events)
+        text = self.probe(files[0])[1]
+        self.assertEqual((text.count('Audio:'), text.count('Subtitle:')), (2, 1), text)
+
+    def own_choice(self, folder, audio, novideo=False, subs=False):
+        """Analyse the language source and download it with an own track choice."""
+        source = self.language_source()
+        out = Path(self.tmp.name) / folder
+        self.b.send('config', values={'audio_path': str(out), 'video_path': str(out),
+                                     'audio_format': 'original', 'video_format': 'original'})
+        self.b.send('analyze', urls=[source])
+        analysis = next(e for e in self.b.finished('info') if e['event'] == 'analysis')
+        stream = next(s['id'] for s in analysis['audio'] if s['lang'] == 'de')
+        picked = [t['id'] for t in analysis['tracks']['subs'] if t['code'] == 'de'] if subs else []
+        self.b.send('custom', urls=[source], audio_id=stream,
+                    video_id=None if novideo else analysis['video'][0]['id'],
+                    languages={'audio': audio, 'subs': picked, 'sub_mode': 'embed'})
+        events = self.b.finished()
+        return sorted(out.iterdir()), events
+
+    def test_8_9_audio_only_choice_gives_one_file_per_language(self):
+        """"Ignore video" with two ticked tracks."""
+        files, events = self.own_choice('audio_only', ['de', 'en'], novideo=True)
+        self.assertEqual([f.name[-8:] for f in files], ['[de].m4a', '[en].m4a'], events)
+
+    def test_8_10_nothing_ticked_keeps_the_chosen_stream(self):
+        """Without any ticked track the stream of the dropdown is downloaded."""
+        files, events = self.own_choice('none_ticked', [])
+        self.assertEqual(len(files), 1, events)
+        text = self.probe(files[0])[1]
+        self.assertEqual(text.count('Audio:'), 1, text)
+        self.assertRegex(text, r'\((ger|deu)\): Audio:')
+
+    def test_8_11_subtitles_alone_do_not_remove_the_audio(self):
+        """Embedding subtitles without a ticked track keeps the sound."""
+        files, events = self.own_choice('subs_only', [], subs=True)
+        text = self.probe(files[0])[1]
+        self.assertEqual((text.count('Audio:'), text.count('Subtitle:')), (1, 1), f'{text} {events}')
 
 class HelperTest(unittest.TestCase):
     """Tests of single helper functions."""
@@ -294,6 +445,83 @@ class NamingStepTest(unittest.TestCase):
 
             self.assertEqual([name('a'), name('a'), name('b')],
                              ['Song.%(ext)s', 'Song.%(ext)s', 'Song (1).%(ext)s'])
+
+
+class LanguageTest(unittest.TestCase):
+    """Language codes, track detection, template and settings."""
+
+    def test_codes(self):
+        """Codes are normalised; unknown entries of a list are dropped."""
+        from ytd import languages
+        self.assertEqual([languages.key(c) for c in ('de-DE', 'zh-TW', 'zh-CN', 'iw', '')],
+                         ['de', 'zh-Hant', 'zh-Hans', 'he', ''])
+        self.assertEqual(languages.parse_list('de, en,xx,de'), ['de', 'en'])
+        self.assertEqual((languages.tag('de'), languages.tag('')), ('ger', 'und'))
+
+    def test_ui_has_the_same_languages(self):
+        """ui/languages.js and the backend list agree."""
+        from ytd import languages
+        script = (ROOT / 'ui' / 'languages.js').read_text(encoding='utf-8')
+        listed = re.findall(r"^\s*'([\w-]+)': '([^']+)',", script, re.M)
+        self.assertEqual(listed, [(c, v[1]) for c, v in languages.LANGUAGES.items()])
+
+    def test_all_languages_have_the_same_texts(self):
+        """Every interface language has the same keys."""
+        script = (ROOT / 'ui' / 'i18n.js').read_text(encoding='utf-8')
+        parts = re.split(r'^ "(en|de|fa|zh|ru)": \{', script, flags=re.M)
+        keys = {name: set(re.findall(r'^  "(\w+)":', body, re.M))
+                for name, body in zip(parts[1::2], parts[2::2])}
+        self.assertEqual(sorted(keys), ['de', 'en', 'fa', 'ru', 'zh'])
+        self.assertGreater(len(keys['en']), 200)
+        for name in keys:
+            self.assertEqual(keys[name] ^ keys['en'], set(), name)
+
+    info = {
+        'formats': [
+            {'language': 'en-US', 'acodec': 'opus', 'vcodec': 'none', 'language_preference': 10},
+            {'language': 'de-DE', 'acodec': 'opus', 'vcodec': 'none',
+             'url': 'https://x/?xtags=acont%3Ddubbed-auto%3Alang%3Dde'},
+            {'language': 'en-desc', 'acodec': 'opus', 'vcodec': 'none'}],
+        'subtitles': {'fr': [{'ext': 'vtt', 'url': 'https://x/fr'}], 'live_chat': [{}]},
+        'automatic_captions': {
+            'en-orig': [{'ext': 'vtt', 'url': 'https://x/?lang=en'}],
+            'de': [{'ext': 'vtt', 'url': 'https://x/?lang=en&tlang=de'}]},
+    }
+
+    def test_tracks_of_a_video(self):
+        """Original, dubbed, recognised and translated tracks are told apart."""
+        from ytd import tracks
+        self.assertEqual(tracks.audio_tracks(self.info),
+                         [{'code': 'en', 'kind': 'original'}, {'code': 'de', 'kind': 'auto_dubbed'}])
+        self.assertEqual([(t['code'], t['kind']) for t in tracks.subtitle_tracks(self.info)],
+                         [('fr', 'manual'), ('en', 'auto'), ('de', 'translated')])
+
+    def test_template(self):
+        """Default tracks, the original and missing languages."""
+        from ytd import tracks
+
+        def resolve(**values):
+            return tracks.resolve(tracks.Wish.from_config(values), self.info)
+
+        plain = resolve()
+        self.assertEqual((plain.audio, plain.default_audio, plain.subs), (['en'], 'en', []))
+        kept = resolve(pref_audio='de', pref_audio_original=True)
+        self.assertEqual((kept.audio, kept.default_audio), (['de', 'en'], 'en'))
+        forced = resolve(pref_audio='de', pref_audio_original=True, pref_audio_force=True)
+        self.assertEqual(forced.default_audio, 'de')
+        missing = resolve(pref_audio='ja', pref_subs='ja,de', pref_subs_force=True,
+                          pref_subs_original=True)
+        self.assertEqual((missing.audio, missing.missing_audio, missing.missing_subs),
+                         (['en'], ['ja'], ['ja']))
+        self.assertEqual([t['code'] for t in missing.subs], ['de', 'en'])
+        self.assertEqual(missing.default_sub, '')     # the first preference is the missing one
+
+    def test_old_settings_file(self):
+        """A config without the language entries gets the defaults."""
+        from ytd import config
+        cfg = config._with_defaults({'language': 'de'})
+        self.assertEqual((cfg['language'], cfg['pref_audio'], cfg['pref_subs_mode'],
+                          cfg['quick_use_prefs']), ('de', '', 'embed', False))
 
 
 class ProfileTest(unittest.TestCase):
@@ -427,6 +655,13 @@ class PlaylistTest(unittest.TestCase):
         """index= picks exactly that playlist entry."""
         self.job('quick', self.v(1) + '&list=PL1&index=2', mode='video_best')
         self.assertEqual(self.batches[0][0], [self.v(2)])
+
+    def test_language_files_count_as_downloaded(self):
+        """'Song 1 [de].mp3' marks the entry, 'Song 2 [Live].mp3' does not."""
+        for name in ('Song 1 [de].mp3', 'Song 2 [Live].mp3'):
+            (Path(self.tmp.name) / name).touch()
+        self.job('playlist_edit', self.url)
+        self.assertEqual([bool(e['done']) for e in self.asked['entries'][:2]], [True, False])
 
     def test_success_dialog_lists_all_files(self):
         """With "open folder" set, every downloaded file is passed on for selection."""

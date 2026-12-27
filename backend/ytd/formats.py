@@ -1,4 +1,5 @@
 """The stream lists of the manual selection."""
+from . import languages, tracks
 
 
 class Stream:
@@ -28,7 +29,8 @@ class Stream:
         label = '  •  '.join(map(str, [self.data.get('ext', '?'), *self.details()]))
         if self.mb:
             label += f'  •  {self.mb}MB'
-        return {'id': fid, 'label': f'{label}  [id:{fid}]'}
+        return {'id': fid, 'label': f'{label}  [id:{fid}]',
+                'lang': tracks.language_of(self.data)}
 
 
 class VideoStream(Stream):
@@ -53,7 +55,12 @@ class AudioStream(Stream):
         return self.data.get('abr') or 0
 
     def details(self) -> list:
-        return [f'{self.rank or "?"}kbps', self.data.get('acodec', 'none')]
+        code = tracks.language_of(self.data)
+        original = (self.data.get('language_preference') or -1) >= 10
+        language = [languages.name(code) + (' ★' if original else '')] if code else []
+        if tracks.is_descriptive(self.data):
+            language.append('AD')              # audio description
+        return [*language, f'{self.rank or "?"}kbps', self.data.get('acodec', 'none')]
 
 
 def split(info: dict) -> tuple:

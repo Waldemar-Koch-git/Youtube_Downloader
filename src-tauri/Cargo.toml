@@ -1,6 +1,6 @@
 [package]
 name = "yt-downloader"
-version = "6.2.0"
+version = "6.2.5"
 edition = "2021"
 
 [build-dependencies]

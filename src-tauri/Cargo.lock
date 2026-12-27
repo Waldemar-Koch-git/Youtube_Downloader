@@ -4372,7 +4372,7 @@ dependencies = [
 
 [[package]]
 name = "yt-downloader"
-version = "6.2.0"
+version = "6.2.5"
 dependencies = [
  "tauri",
  "tauri-build",

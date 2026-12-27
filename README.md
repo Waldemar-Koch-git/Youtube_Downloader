@@ -1,4 +1,4 @@
-# YouTube Downloader 6.2.0
+# YouTube Downloader 6.2.5
 
 A desktop app for downloading audio and video from YouTube, with playlist and channel support,
 cover-art embedding and free stream selection. Rust/Tauri user interface, Python download logic
@@ -16,6 +16,7 @@ to use it (except the system components listed under [Requirements](#requirement
 <p align="center">
   <img src="docs/images/en/02_advanced.png" alt="Advanced options" width="45%">
   <img src="docs/images/en/03_playlist.png" alt="Playlist editor" width="45%">
+  <img src="docs/images/en/06_languages.png" alt="Preferred languages" width="45%">
 </p>
 
 ## Features
@@ -24,6 +25,7 @@ to use it (except the system components listed under [Requirements](#requirement
 - **Multiple links** – one per line, with a selection dialog
 - **Playlists and channels** – search and select entries; already downloaded ones are marked
 - **Stream analysis** – freely combine any video and audio stream
+- **Multiple audio tracks and subtitles** – preferred languages (⚙), per download or per playlist, embedded or as `.srt`
 - **Metadata and thumbnails** – written and embedded on request
 - **Browser cookies** – use your YouTube login (helps with error 429 and age restrictions)
 - **Pause and cancel** for running downloads
@@ -64,6 +66,31 @@ The finished package is written to `dist/`.
 
 If the scripts are not executable on Linux/macOS: `chmod +x setup.sh build.sh update.sh`
 
+## Compile FFmpeg yourself
+
+The app uses its own minimal FFmpeg, built by `scripts/build_ffmpeg.sh` from checksum-pinned sources.
+Since version 6.2.1 the app needs build `8.1-3` (`FFMPEG_BUILD` in `versions.env`), which adds the subtitle formats.
+An older `ffmpeg` cannot write subtitles.
+
+**Linux** (result: `vendor/ffmpeg/linux-x64/`)
+
+    sudo apt install build-essential nasm cmake pkg-config curl libssl-dev zlib1g-dev
+    bash scripts/build_ffmpeg.sh linux-x64
+
+**Windows `ffmpeg.exe`** – cross-compiled on Linux or in WSL (Ubuntu), not in cmd or PowerShell:
+
+    sudo apt install build-essential mingw-w64 nasm cmake pkg-config curl
+    bash scripts/build_ffmpeg.sh windows-x64
+
+The result is `vendor/ffmpeg/windows-x64/` (`ffmpeg.exe`, licences and the file `BUILD`). If you built it
+in a different copy of the project, copy that whole folder, then run `setup.bat` and `build.bat` on Windows.
+The ZIP of 6.2.5 already contains such a build.
+
+**macOS**: `brew install nasm cmake pkg-config`, then `bash scripts/build_ffmpeg.sh macos-arm64` (or `macos-x64`).
+
+Set `FFMPEG_WORK=/some/folder` to keep the build folder and resume an interrupted build.
+If you change the script or a source version, raise `FFMPEG_BUILD` and build every platform again.
+
 ## Start
 
 | System | Start |
@@ -78,6 +105,8 @@ The builds are not signed with a publisher certificate. On first start:
 - **macOS**: System Settings → Privacy & Security → “Open Anyway”
 
 ## User manuals
+
+The built packages include them in the folder `docs/` (open the HTML file in a browser).
 
 | Language | Manual |
 |---|---|
@@ -111,6 +140,7 @@ The builds are not signed with a publisher certificate. On first start:
 |---|---|---|
 | `jobs.py`, `info_jobs.py`, `download_jobs.py` | `Job` → `UrlJob` → `AnalyzeJob`, `PlaylistEditJob`, `DownloadJob` → `QuickJob`, `CustomJob`, `PlaylistDownloadJob`; `UpdateJob` | one class per GUI command |
 | `profiles.py` | `Profile` → `AudioProfile`, `VideoProfile` → one class per download kind | format, folder, conversion, container |
+| `languages.py`, `tracks.py`, `mux.py` | | language list, choice of tracks, tags, conversion and subtitles |
 | `covers.py` | `CoverWriter` → `Mp3Cover`, `OpusCover`, `Mp4Cover`, `MkvCover` | cover art per file type |
 | `engine.py` | `Batch` | downloads a list of URLs with one profile |
 | `playlist.py`, `formats.py`, `urls.py`, `naming.py` | | playlist data, stream lists, URL and file name helpers |
@@ -136,7 +166,10 @@ The app and its backend exchange one JSON message per line:
 
 ## Test status (December 2026)
 
-Backend tests and basic GUI checks were run on Linux (Ubuntu 24.04) and Windows (11). MacOS version is untested.
+The language features of 6.2.1 were tested on Linux with local test media. They have not been tried
+against real YouTube videos, in the packaged app, or on Windows and macOS.
+
+Before 6.2.1, backend tests and basic GUI checks were run on Linux (Ubuntu 24.04) and Windows (11). MacOS version is untested.
 Feedback via [Issues](https://github.com/Waldemar-Koch-git/Youtube_Downloader/issues) is welcome.
 
 ## License

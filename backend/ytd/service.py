@@ -7,7 +7,7 @@ import threading
 
 from . import config, control as control_mod, protocol, tools, updater
 from .download_jobs import CustomJob, PlaylistDownloadJob, QuickJob
-from .info_jobs import AnalyzeJob, PlaylistEditJob
+from .info_jobs import AnalyzeJob, PlaylistEditJob, preset_of
 from .jobs import UpdateJob
 from .protocol import T, emit, status
 
@@ -23,11 +23,13 @@ class State:
         self.cfg = config.load()
         self.playlist = None         # loaded playlist and its selection
         self.playlist_cache = {}     # list ID -> entries
+        self.analyzed = None         # metadata of the last analysed video
 
     def forget_playlists(self) -> None:
         """Drop the loaded and all cached playlists."""
         self.playlist = None
         self.playlist_cache.clear()
+        self.analyzed = None
 
 
 class Service:
@@ -77,8 +79,11 @@ class Service:
 
     def cmd_config(self, message):
         """Keep changed settings."""
-        self.state.cfg.update({k: v for k, v in message['values'].items() if k in config.SCHEMA})
+        values = {k: v for k, v in message['values'].items() if k in config.SCHEMA}
+        self.state.cfg.update(values)
         config.save(self.state.cfg)
+        if self.state.analyzed and any(k.startswith('pref_') for k in values):
+            emit('preset', preset=preset_of(self.state.cfg, self.state.analyzed))
 
     def cmd_clear(self, _message=None):
         """The input fields were cleared."""

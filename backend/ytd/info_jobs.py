@@ -1,7 +1,15 @@
 """Jobs that only read information: analysis and playlist editor."""
-from . import formats, playlist, urls
+from . import engine, formats, playlist, profiles, tracks, urls
 from .jobs import PlaylistCancelMixin, UrlJob, mode_name
 from .protocol import T, dialog, emit, pl_status, status
+
+
+def preset_of(cfg: dict, info: dict) -> dict:
+    """What the template would pick for this video."""
+    selection = tracks.resolve(tracks.Wish.from_config(cfg), info)
+    return {'audio': selection.audio, 'default_audio': selection.default_audio,
+            'subs': [t['id'] for t in selection.subs], 'default_sub': selection.default_sub,
+            'missing_audio': selection.missing_audio, 'missing_subs': selection.missing_subs}
 
 
 class AnalyzeJob(UrlJob):
@@ -10,6 +18,19 @@ class AnalyzeJob(UrlJob):
     needs_url = True
     error_status = 'status_analysis_error'
     error_text = 'msg_analysis_error'
+
+    def extract(self, url: str, **extra) -> dict:
+        """Also list dubbed audio tracks and translated subtitles."""
+        options = profiles.base_options(self.cfg)
+        options.update(writesubtitles=True, writeautomaticsub=True,
+                       extractor_args=profiles.MULTILANG_ARGS)
+        return engine.extract(url, options, self.control, **extra)
+
+    def language_data(self, info: dict) -> dict:
+        """Tracks of the video for the GUI; kept to redo the preset after a settings change."""
+        self.state.analyzed = info
+        return {'tracks': {'audio': tracks.audio_tracks(info), 'subs': tracks.subtitle_tracks(info)},
+                'preset': preset_of(self.cfg, info)}
 
     def process(self, url_list: list) -> None:
         url = url_list[0]
@@ -36,7 +57,8 @@ class AnalyzeJob(UrlJob):
         header = [T('video_title_bar', t=info.get('title', '')),
                   T('video_title_index_hint', idx=parsed['index']) if parsed['index'] else '',
                   T('video_title_with_playlist', t=title) if title else '']
-        emit('analysis', title=header, video=video, audio=audio, open=['adv', 'pl'])
+        emit('analysis', title=header, video=video, audio=audio, open=['adv', 'pl'],
+             **self.language_data(info))
         if total:
             pl_status('pl_status_loaded', t=title, done=done, total=total)
         else:
@@ -62,7 +84,7 @@ class AnalyzeJob(UrlJob):
             info = self.extract(url, noplaylist=True)
         video, audio = formats.split(info)
         emit('analysis', title=[T('video_title_bar', t=info.get('title', ''))],
-             video=video, audio=audio, open=['adv'])
+             video=video, audio=audio, open=['adv'], **self.language_data(info))
         status('status_analysis_done_vfa', vc=len(video), ac=len(audio))
 
 

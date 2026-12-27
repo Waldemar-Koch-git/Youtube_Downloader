@@ -39,7 +39,14 @@ Darwin)
         done
     codesign --force --sign - "$app"
     codesign --verify --strict "$app"
-    ditto -c -k --keepParent "$app" "dist/YTDownloader-$APP_VERSION-macos-$arch.zip"
+    # The ZIP holds the app and, next to it, the manuals.
+    stage="dist/macos-$arch"
+    rm -rf "$stage"
+    mkdir -p "$stage"
+    ditto "$app" "$stage/YT Downloader.app"
+    cp -R docs "$stage/"
+    ditto -c -k "$stage" "dist/YTDownloader-$APP_VERSION-macos-$arch.zip"
+    rm -rf "$stage"
     ;;
 # Linux: AppImage or portable tar.gz
 Linux)
@@ -51,12 +58,14 @@ Linux)
         APPIMAGE_EXTRACT_AND_RUN=1 cargo tauri build --bundles appimage
         appdir=$(find src-tauri/target/release/bundle/appimage -maxdepth 1 -name '*.AppDir' | head -n1)
         copy_runtime "$appdir/usr/lib/yt-downloader"
+        cp -R docs "$appdir/usr/lib/yt-downloader/"
         rm -f src-tauri/target/release/bundle/appimage/*.AppImage
         ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 "$tool" "$appdir" "dist/YTDownloader-$APP_VERSION-linux-x64.AppImage"
     else
         out="dist/YTDownloader-$APP_VERSION-linux-x64"
         rm -rf "$out"
         copy_runtime "$out"
+        cp -R docs "$out/"
         cp "$bin" update.sh README_linux.md THIRD_PARTY.md "$out/"
         chmod +x "$out/update.sh"
         mkdir -p "$out/scripts" && cp scripts/update.py "$out/scripts/"

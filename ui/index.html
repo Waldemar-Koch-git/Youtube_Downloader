@@ -19,6 +19,7 @@
     <option value="auto" data-t="theme_auto"></option><option value="light" data-t="theme_light"></option><option value="dark" data-t="theme_dark"></option>
   </select>
   <button id="update" data-t="btn_update"></button>
+  <button id="settings" class="gear">⚙</button>
 </header>
 
 <main>
@@ -39,6 +40,7 @@
   <details id="sec-qd" open>
     <summary data-t="sec_qd_title"></summary>
     <div class="quick"></div>
+    <label class="use-prefs" data-tip="tip_quick_use_prefs"><input type="checkbox" id="quick_use_prefs"><span data-t="chk_quick_use_prefs"></span></label>
     <p class="hint" data-t="qd_info1"></p>
     <p class="hint" data-t="qd_info2"></p>
   </details>
@@ -82,6 +84,22 @@
         <label><input type="checkbox" id="noaudio"><span data-t="chk_ignore_audio"></span></label>
       </div>
     </fieldset>
+    <label class="template"><input type="checkbox" id="use_template" checked disabled><span data-t="chk_quick_use_prefs"></span></label>
+    <p class="hint" id="trackhint"></p>
+    <details class="fold">
+      <summary data-t="lf_pref_audio"></summary>
+      <fieldset id="trackbox" class="plain" disabled>
+        <div id="atracks" class="tracks"></div>
+      </fieldset>
+    </details>
+    <details class="fold">
+      <summary data-t="lf_pref_subs"></summary>
+      <fieldset id="subbox" class="plain" disabled>
+        <input type="search" id="subsearch" data-tip="ph_language">
+        <div id="stracks" class="tracks"></div>
+        <div id="submode"></div>
+      </fieldset>
+    </details>
     <button id="custom" class="primary job" data-t="btn_download_custom"></button>
   </details>
 
@@ -94,8 +112,8 @@
       <button data-browse="video" data-t="btn_browse"></button><button data-open="video" data-t="btn_open"></button></div>
     <div class="checks">
       <label><input type="checkbox" id="open_folder"><span data-t="chk_open_folder"></span></label>
-      <label><input type="checkbox" id="write_tags"><span data-t="chk_write_tags"></span></label>
-      <label><input type="checkbox" id="write_thumbnail"><span data-t="chk_write_thumb"></span></label>
+      <label data-tip="tip_write_tags"><input type="checkbox" id="write_tags"><span data-t="chk_write_tags"></span></label>
+      <label data-tip="tip_write_thumb"><input type="checkbox" id="write_thumbnail"><span data-t="chk_write_thumb"></span></label>
     </div>
     <div class="row">
       <label for="cookies_browser" data-t="lbl_cookies"></label>
@@ -128,6 +146,7 @@
 <!-- Shared dialog, filled by dialogs.js -->
 <dialog id="dlg"></dialog>
 <script src="i18n.js"></script>
+<script src="languages.js"></script>
 <script src="dialogs.js"></script>
 <script src="main.js"></script>
 </body>

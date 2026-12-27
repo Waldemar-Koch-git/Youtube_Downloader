@@ -2,6 +2,8 @@
 
 User manual: [English](https://waldemar-koch-git.github.io/Youtube_Downloader/docs/Manual_en.html) · [Deutsch](https://waldemar-koch-git.github.io/Youtube_Downloader/docs/Handbuch_de.html) · [فارسی](https://waldemar-koch-git.github.io/Youtube_Downloader/docs/Rahnama_fa.html) · [中文](https://waldemar-koch-git.github.io/Youtube_Downloader/docs/Shouce_zh.html) · [Русский](https://waldemar-koch-git.github.io/Youtube_Downloader/docs/Rukovodstvo_ru.html)
 
+Offline: the folder `docs/` of the `.tar.gz` package.
+
 ## Requirements
 - x86_64, glibc 2.35 or newer (e.g. Ubuntu 22.04+, Debian 12+, Fedora 36+)
 - Portable folder: WebKitGTK 4.1 (`sudo apt install libwebkit2gtk-4.1-0`,
@@ -10,8 +12,8 @@ User manual: [English](https://waldemar-koch-git.github.io/Youtube_Downloader/do
 - To open folders: `xdg-utils`
 
 ## Use
-    tar -xzf YTDownloader-6.2.0-linux-x64.tar.gz
-    ./YTDownloader-6.2.0-linux-x64/yt-downloader
+    tar -xzf YTDownloader-6.2.5-linux-x64.tar.gz
+    ./YTDownloader-6.2.5-linux-x64/yt-downloader
 The folder build stores data in `data/` and `Downloads/` next to the app. The AppImage uses
 `~/.local/share/yt-downloader` and `~/Downloads/YTDownloader`.
 

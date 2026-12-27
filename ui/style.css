@@ -59,6 +59,8 @@ summary { font-size: 15px; font-weight: 600; cursor: pointer; padding: 8px 0; }
 #sec-adv { --cat: var(--cat-adv); }
 #sec-so { --cat: var(--cat-so); }
 #sec-log { --cat: var(--cat-log); }
+.fold { border: 1px solid var(--line); }
+.fold > summary { font-size: inherit; padding: 6px 0; }
 /* Quick download buttons */
 .quick { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 10px; }
 .quick button { white-space: pre-line; padding: 14px 4px; font-weight: 600; border-bottom-width: 4px; }
@@ -99,3 +101,24 @@ dialog p { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
 .list .done { color: var(--done); }
 .list small { margin-inline-start: auto; padding-inline-start: 10px; color: var(--muted); }
 .actions { justify-content: flex-end; }
+/* Settings and searchable language dropdown */
+.gear { font-size: 20px; line-height: 1; min-width: 38px; padding: 0 8px; }
+.settings { overflow: auto; min-height: 0; }
+.settings h4 { margin: 0; font-size: 15px; }
+.combo { flex: 1; min-width: 180px; max-width: 360px; }
+.combo input { width: 100%; }
+.combo-list { position: fixed; z-index: 1; list-style: none; margin: 0; padding: 4px; overflow: auto;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 6px;
+  box-shadow: 0 6px 18px rgb(0 0 0 / .25); }
+.combo-list li { padding: 3px 8px; border-radius: 4px; cursor: pointer; }
+.combo-list li:hover, .combo-list li[aria-selected="true"] { background: var(--accent); color: var(--bg); }
+.settings .row { align-items: flex-start; }
+.settings .row > span:first-child { min-width: 1.5em; padding-top: 6px; }
+/* Language choice at the download */
+.use-prefs { margin-top: 8px; }
+.template { font-weight: 600; margin-top: 8px; }
+.tracks { display: flex; flex-direction: column; align-items: flex-start; max-height: 150px; overflow: auto; }
+#subsearch { width: 100%; max-width: 360px; margin-bottom: 4px; }
+fieldset:disabled .tracks, fieldset:disabled .combo { opacity: .65; }
+fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; }
+dialog > fieldset { flex: none; }

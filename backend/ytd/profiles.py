@@ -7,8 +7,13 @@
       VideoProfile           video folder, stream selector and container
         Mp4M4aProfile, Mp4Profile, BestProfile      quick modes
         SelectedStreams               video (and audio) stream picked by the user
+
+Every profile can apply its stream selector to each wanted audio language (select()).
 """
-from . import naming, tools
+from . import naming, tools, tracks
+
+# Some videos list their dubbed tracks only for the embedded player.
+MULTILANG_ARGS = {'youtube': {'player_client': ['default', 'web_embedded']}}
 
 
 def base_options(cfg: dict) -> dict:
@@ -29,6 +34,8 @@ class Profile:
     format = None                    # yt-dlp format selector
     codec = None                     # target audio codec if the audio is converted
     wants_cover = True               # can this kind of file get a cover at all?
+    is_video = False
+    audio_selector = 'bestaudio/best'   # for every further audio language
 
     def __init__(self, cfg: dict):
         self.cfg = dict(cfg)         # settings changed during a download apply to the next one
@@ -48,6 +55,48 @@ class Profile:
         if not self.cfg['write_tags']:
             return []
         return [{'key': 'FFmpegMetadata', 'add_metadata': True, 'add_chapters': False}]
+
+    def select(self, ydl, ctx: dict, languages: list):
+        """yt-dlp format selector: the profile's choice for every language key.
+
+        Videos get one file with all tracks, audio downloads one file per language.
+        """
+        formats = ctx['formats']
+
+        def run(spec, chosen):
+            return list(ydl.build_format_selector(spec)({**ctx, 'formats': chosen}))
+
+        def of(code, keep_video=True):
+            """Formats usable for this language."""
+            return [f for f in formats
+                    if (keep_video and not tracks.has_audio(f))
+                    or (tracks.has_audio(f) and not tracks.is_descriptive(f)
+                        and (not code or tracks.language_of(f) == code))]
+
+        if not languages:                              # video without audio
+            yield from run(self.format, formats)
+            return
+        if not self.is_video:
+            for code in languages:
+                yield from run(self.spec_for(code, formats), of(code, False) or formats)
+            return
+        first = run(self.spec_for(languages[0], formats), of(languages[0]) or formats)
+        if len(languages) == 1 or not first:
+            yield from first
+            return
+        ids = [f['format_id'] for f in first[0].get('requested_formats') or [first[0]]]
+        for code in languages[1:]:
+            more = run(self.audio_spec_for(code, formats), of(code, False))
+            ids += [f['format_id'] for f in more[:1]]
+        yield from run('+'.join(ids), formats)
+
+    def spec_for(self, code: str, formats: list) -> str:
+        """Selector of the first track (with the video)."""
+        return self.format
+
+    def audio_spec_for(self, code: str, formats: list) -> str:
+        """Selector of a further audio track."""
+        return self.audio_selector
 
     def options(self, folder: str = None) -> dict:
         """Complete yt-dlp options; 'folder' overrides the target folder."""
@@ -96,26 +145,44 @@ class OpusProfile(AudioProfile):
         super().__init__(cfg)        # always best quality, the bitrate is ignored
 
 
+def _preferred_stream(audio_id: str, code: str, formats: list) -> str:
+    """The stream picked by the user if it has this language, else one of the same type."""
+    chosen = next((f for f in formats if f.get('format_id') == audio_id), None)
+    if chosen is None or not code or tracks.language_of(chosen) == code:
+        return audio_id
+    return f"bestaudio[ext={chosen.get('ext')}]/bestaudio/best"
+
+
 class SelectedAudio(AudioProfile):
     """One audio stream chosen by the user, kept as is or converted."""
 
     def __init__(self, cfg: dict, audio_id: str):
         super().__init__(cfg)
-        self.format = audio_id
+        self.format = self.audio_id = audio_id
         if cfg['audio_format'] in ('mp3', 'opus'):
             self.codec = cfg['audio_format']
             self.quality = cfg['mp3_bitrate'] if self.codec == 'mp3' else '0'
         else:                        # keep the original stream untouched
             self.wants_cover = False
 
+    def spec_for(self, code: str, formats: list) -> str:
+        return _preferred_stream(self.audio_id, code, formats)
+
 
 class VideoProfile(Profile):
     """Video files."""
     folder_setting = 'video_path'
     container = None                 # None: yt-dlp decides
+    is_video = True
 
     def __init__(self, cfg: dict, bitrate: str = '0'):
-        super().__init__(cfg)        # videos have no bitrate setting
+        super().__init__(cfg)        # the bitrate of the quick modes is for audio files
+
+    @property
+    def audio_target(self):
+        """Codec all audio tracks are converted to, None keeps them."""
+        wanted = self.cfg.get('audio_format')
+        return wanted if wanted in ('mp3', 'opus') else None
 
     def options(self, folder: str = None) -> dict:
         """Adds the container the streams are merged into."""
@@ -131,12 +198,14 @@ class Mp4M4aProfile(VideoProfile):
               '/bestvideo[ext=mp4]+bestaudio[ext=m4a]'
               '/bestvideo[ext=mp4]+bestaudio/best')
     container = 'mp4'
+    audio_selector = 'bestaudio[ext=m4a]/bestaudio/best'
 
 
 class Mp4Profile(VideoProfile):
     """Quick mode 'MP4'; the video format setting can force a container."""
     format = ('bestvideo[ext=mp4]+bestaudio[ext=m4a]/bestvideo[ext=mp4]+bestaudio'
               '/bestvideo+bestaudio/best')
+    audio_selector = 'bestaudio[ext=m4a]/bestaudio/best'
 
     def __init__(self, cfg: dict, bitrate: str = '0'):
         super().__init__(cfg)
@@ -155,9 +224,22 @@ class SelectedStreams(VideoProfile):
 
     def __init__(self, cfg: dict, video_id: str, audio_id: str = None):
         super().__init__(cfg)
+        self.video_id, self.audio_id = video_id, audio_id
         self.format = f'{video_id}+{audio_id}' if audio_id else video_id
         if cfg['video_format'] in ('mkv', 'mp4'):
             self.container = cfg['video_format']
+
+    def spec_for(self, code: str, formats: list) -> str:
+        if not self.audio_id:
+            return f'{self.video_id}+bestaudio/{self.video_id}'
+        audio = _preferred_stream(self.audio_id, code, formats)
+        if '/' in audio:             # another language: any audio of that language
+            audio = 'bestaudio'
+        return f'{self.video_id}+{audio}'
+
+    def audio_spec_for(self, code: str, formats: list) -> str:
+        chosen = _preferred_stream(self.audio_id, code, formats) if self.audio_id else None
+        return chosen or self.audio_selector
 
 
 # The quick download modes offered by the GUI.

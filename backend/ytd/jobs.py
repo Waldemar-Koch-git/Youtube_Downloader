@@ -10,7 +10,7 @@
 """
 import logging
 
-from . import config, engine, naming, playlist, profiles, updater, urls
+from . import config, engine, languages, naming, playlist, profiles, updater, urls
 from .protocol import T, emit, pl_status, status
 
 log = logging.getLogger(__name__)
@@ -134,20 +134,24 @@ class UrlJob(Job):
                 return []
             safe = naming.safe_name(title.strip())
             return [kind for kind, names in stems.items()
-                    if any(n == safe or n.startswith(safe + ' (') for n in names)]
+                    if any(n == safe or n.startswith(safe + ' (')
+                           # one audio file per language: 'Title [de]'
+                           or any(n.startswith(f'{safe} [{code}]') for code in languages.LANGUAGES)
+                           for n in names)]
 
         rows = [{'title': e.get('title'), 'duration': e.get('duration'),
                  'unavailable': playlist.is_unavailable(e), 'done': downloaded(e.get('title'))}
                 for e in current.entries]
         answer = self.ask('playlist', title=current.title, entries=rows,
                           mode=self.cfg['playlist_mode'], bitrate=self.cfg['playlist_bitrate'],
-                          checked=current.checked)
+                          checked=current.checked,
+                          languages=(current.selection or {}).get('languages'))
         if not answer:
             return None
         current.checked = answer.get('checked')
         if not answer.get('ok'):
             return None
-        return {k: answer[k] for k in ('indices', 'mode', 'bitrate')}
+        return {k: answer.get(k) for k in ('indices', 'mode', 'bitrate', 'languages')}
 
     def save_playlist_choice(self, mode: str, bitrate: str) -> None:
         """Remember mode and bitrate for the next playlist."""

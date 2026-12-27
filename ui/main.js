@@ -4,7 +4,7 @@ const tauri = window.__TAURI__;
 const { invoke } = tauri.core;
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
-const CHECKS = ['open_folder', 'write_tags', 'write_thumbnail'];
+const CHECKS = ['open_folder', 'write_tags', 'write_thumbnail', 'quick_use_prefs'];
 const FIELDS = ['audio_path', 'video_path', 'mp3_bitrate', 'cookies_browser'];
 
 // Everything needed to redraw the texts, e.g. after a language change.
@@ -12,6 +12,8 @@ const state = {
   lang: 'en', cfg: {}, status: { key: 'status_ready' }, title: null, plStatus: { key: 'pl_status_none' },
   streams: { v: null, a: null, placeholder: 'ph_analyse' }, busy: {}, paused: false, cancelling: false,
   versions: null, stderr: [],
+  // Language choice of the single video: what it has, the template's pick, the user's pick.
+  tracks: null, preset: null, pick: null, useTemplate: true,
 };
 
 /* ---------- translation ---------- */
@@ -20,6 +22,7 @@ function tr(x) {
   if (x == null) return '';
   if (Array.isArray(x)) return x.map(tr).join('');
   if (typeof x !== 'object') return String(x);
+  if (x.lang) return languageLabel(x.lang);
   const text = I18N[state.lang][x.key] ?? I18N.en[x.key] ?? x.key;
   return text.replace(/\{(\w+)\}/g, (m, name) =>
     (x.params && name in x.params ? tr(x.params[name]) : m));
@@ -32,11 +35,15 @@ function render() {
   document.documentElement.lang = state.lang;
   document.documentElement.dir = state.lang === 'fa' ? 'rtl' : 'ltr';
   $$('[data-t]').forEach((el) => { el.textContent = t(el.dataset.t); });
+  $$('[data-tip]').forEach((el) => { el.title = t(el.dataset.tip); });
+  $('#settings').title = t('dlg_settings_title');
+  $('#settings').setAttribute('aria-label', $('#settings').title);
   $('#status').textContent = tr(state.status);
   $('#videotitle').textContent = tr(state.title);
   $('#plstatus').textContent = tr(state.plStatus);
   fillStream($('#vstream'), state.streams.v, 'no_video');
   fillStream($('#astream'), state.streams.a, 'no_audio');
+  renderTracks();
   $('#pause').textContent = t(state.paused ? 'resume_btn' : 'pause_btn');
   $('#cancel').textContent = t(state.cancelling ? 'btn_force_stop' : 'cancel_btn');
 }
@@ -49,6 +56,83 @@ function fillStream(select, list, noneKey) {
     : [new Option(t(state.streams.placeholder), '')];
   select.replaceChildren(...options);
   if (options.some((o) => o.value === previous)) select.value = previous;
+}
+
+/* ---------- audio tracks and subtitles of the analysed video ---------- */
+// The user's own choice starts as a copy of what the template would take.
+function pickFromPreset() {
+  const { audio, subs } = state.preset;
+  state.pick = { audio: [...audio], subs: [...subs], sub_mode: state.cfg.pref_subs_mode === 'srt' ? 'srt' : 'embed' };
+}
+
+// Forget the tracks (no video analysed).
+function resetTracks() {
+  Object.assign(state, { tracks: null, preset: null, pick: null, useTemplate: true });
+  $('#subsearch').value = '';
+}
+
+// One checkbox per track; 'field' is the list in state.pick that it changes.
+function trackBox(field, value, text, checked) {
+  const box = el('input', { type: 'checkbox', checked, value });
+  box.onchange = () => {
+    const list = state.pick[field].filter((v) => v !== value);
+    state.pick[field] = box.checked ? [...list, value] : list;
+  };
+  return el('label', {}, box, el('span', { textContent: text, dir: 'auto' }));
+}
+
+function renderTracks() {
+  const { tracks, preset, useTemplate } = state;
+  $('#use_template').checked = useTemplate;
+  $('#use_template').disabled = !tracks;
+  $('#trackbox').disabled = $('#subbox').disabled = !tracks || useTemplate;
+  $('#subsearch').disabled = !tracks;
+  $('#subsearch').placeholder = t('ph_language');
+  if (!tracks) {
+    $('#atracks').replaceChildren(el('p', { className: 'hint', textContent: t('ph_analyse') }));
+    $('#stracks').replaceChildren();
+    $('#submode').replaceChildren();
+    $('#trackhint').textContent = '';
+    return;
+  }
+  const chosen = useTemplate ? preset : state.pick;
+  const kind = (k) => (k ? ` – ${t(`kind_${k}`)}` : '');
+  $('#atracks').replaceChildren(...tracks.audio.map((track) => trackBox('audio', track.code,
+    (track.code ? languageLabel(track.code) : t('lang_original')) + (track.code ? kind(track.kind) : ''),
+    chosen.audio.includes(track.code))));
+
+  // Ticked ones first, so they are visible in a list of 150 translations.
+  const subs = [...tracks.subs].sort((a, b) => chosen.subs.includes(b.id) - chosen.subs.includes(a.id));
+  const query = $('#subsearch').value.trim().toLowerCase();
+  const lines = subs.map((s) => trackBox('subs', s.id, languageLabel(s.code) + kind(s.kind), chosen.subs.includes(s.id)))
+    .filter((line) => line.textContent.toLowerCase().includes(query));
+  $('#stracks').replaceChildren(...(tracks.subs.length ? lines
+    : [el('p', { className: 'hint', textContent: t('no_subs') })]));
+
+  const mode = useTemplate ? (state.cfg.pref_subs_mode === 'srt' ? 'srt' : 'embed') : state.pick.sub_mode;
+  $('#submode').replaceChildren(subtitleMode('single_subs_mode', mode, (m) => { state.pick.sub_mode = m; }));
+
+  const names = (codes) => codes.map((c) => (c === 'orig' ? t('lang_original') : languageLabel(c))).join(', ');
+  $('#trackhint').textContent = !useTemplate ? '' : [
+    preset.missing_audio.length ? t('missing_audio', { langs: names(preset.missing_audio) }) : '',
+    preset.missing_subs.length ? t('missing_subs', { langs: names(preset.missing_subs) }) : '',
+  ].filter(Boolean).join('\n');
+}
+
+// Select the stream of the default audio track in the stream dropdown.
+function selectDefaultStream() {
+  const code = state.preset?.default_audio;
+  const stream = state.streams.a?.find((s) => s.lang === code);
+  if (stream) $('#astream').value = stream.id;
+}
+
+// The choice sent with a download of the single video.
+function languageChoice() {
+  if (!state.tracks) return null;
+  if (state.useTemplate) return { template: true };
+  const { audio, subs, sub_mode: mode } = state.pick;
+  // Without a video file there is nothing to embed into.
+  return { audio, subs, sub_mode: $('#novideo').checked ? 'srt' : mode };
 }
 
 // Show a new status line.
@@ -129,14 +213,22 @@ const events = {
     setProgress(percent, label);
     if (status && !state.paused) setStatus(status);
   },
-  analysis({ title, video, audio, playlist, open }) {
+  analysis({ title, video, audio, playlist, open, tracks, preset }) {
     state.title = title;
     if (video) state.streams = { v: video, a: audio, placeholder: 'ph_analyse' };
     else if (playlist) state.streams = { v: null, a: null, placeholder: 'ph_playlist' };
+    resetTracks();
+    if (tracks) { Object.assign(state, { tracks, preset }); pickFromPreset(); }
     open.forEach((s) => { $(`#sec-${s}`).open = true; });
     $('#vstream').value = '';
     render();
-    if (video) { $('#vstream').selectedIndex = 0; $('#astream').selectedIndex = 0; }
+    if (video) { $('#vstream').selectedIndex = 0; $('#astream').selectedIndex = 0; selectDefaultStream(); }
+  },
+  preset({ preset }) {                    // the settings were changed after the analysis
+    if (!state.tracks) return;
+    state.preset = preset;
+    if (state.useTemplate) { pickFromPreset(); selectDefaultStream(); }
+    render();
   },
   pl_status({ msg }) { state.plStatus = msg; $('#plstatus').textContent = tr(msg); },
   dialog({ title, body, open_folder: folder, files }) {
@@ -232,6 +324,7 @@ function wire() {
     state.streams = { v: null, a: null, placeholder: 'ph_analyse' };
     state.plStatus = { key: 'pl_status_none' };
     state.status = { key: 'status_fields_cleared' };
+    resetTracks();
     setProgress(0, '');
     render();
     send('clear');
@@ -243,7 +336,14 @@ function wire() {
   $('#custom').onclick = () => needUrls('custom', {
     video_id: $('#novideo').checked ? null : $('#vstream').value || null,
     audio_id: $('#noaudio').checked ? null : $('#astream').value || null,
+    languages: languageChoice(),
   });
+  $('#use_template').onchange = (e) => {
+    state.useTemplate = e.target.checked;
+    if (!state.useTemplate) pickFromPreset();
+    render();
+  };
+  $('#subsearch').oninput = renderTracks;
   $('#pause').onclick = () => {
     state.paused = !state.paused;
     send(state.paused ? 'pause' : 'resume');
@@ -260,6 +360,7 @@ function wire() {
   };
   $('#update').onclick = () => { $('#sec-log').open = true; send('update'); };
   $('#reset').onclick = () => send('reset_packages');
+  $('#settings').onclick = () => new SettingsDialog().open();
   $('#language').onchange = (e) => {
     state.lang = e.target.value;
     render();
@@ -269,7 +370,7 @@ function wire() {
   $('#theme').onchange = (e) => { applyTheme(); saveConfig({ theme: e.target.value }); };
   FIELDS.forEach((k) => { $(`#${k}`).onchange = (e) => saveConfig({ [k]: e.target.value.trim() }); });
   CHECKS.forEach((k) => { $(`#${k}`).onchange = (e) => saveConfig({ [k]: e.target.checked }); });
-  $$('input[type=radio]').forEach((r) => {
+  $$('#sec-adv input[type=radio]').forEach((r) => {
     r.onchange = () => { saveConfig({ [r.name]: r.value }); toggleBitrate(); };
   });
   $$('[data-browse]').forEach((b) => {

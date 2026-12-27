@@ -90,10 +90,10 @@ if [ ! -f ffbuild/config.mak ]; then
       --disable-everything --disable-autodetect --disable-doc --disable-debug --disable-ffplay --disable-ffprobe \
       --enable-small --enable-zlib --enable-libmp3lame --enable-libopus \
       --enable-protocol=$(join file pipe data concat crypto http https httpproxy tcp tls udp) \
-      --enable-demuxer=$(join mov matroska ogg mp3 aac wav flac ac3 eac3 mpegts hls flv concat ffmetadata image2 image_jpeg_pipe image_png_pipe image_webp_pipe) \
-      --enable-muxer=$(join mp4 mov ipod matroska webm mp3 ogg opus adts flac wav mpegts image2 mjpeg ffmetadata null) \
-      --enable-decoder=$(join aac aac_latm mp3float opus vorbis flac alac ac3 eac3 pcm_s16le pcm_s24le pcm_f32le pcm_u8 h264 hevc vp8 vp9 mpeg4 webp png mjpeg) \
-      --enable-encoder=$(join libmp3lame libopus mjpeg png pcm_s16le) \
+      --enable-demuxer=$(join mov matroska ogg mp3 aac wav flac ac3 eac3 mpegts hls flv concat ffmetadata webvtt srt ass image2 image_jpeg_pipe image_png_pipe image_webp_pipe) \
+      --enable-muxer=$(join mp4 mov ipod matroska webm mp3 ogg opus adts flac wav mpegts image2 mjpeg ffmetadata webvtt srt ass null) \
+      --enable-decoder=$(join aac aac_latm mp3float opus vorbis flac alac ac3 eac3 pcm_s16le pcm_s24le pcm_f32le pcm_u8 h264 hevc vp8 vp9 mpeg4 webp png mjpeg webvtt subrip srt ass movtext) \
+      --enable-encoder=$(join libmp3lame libopus mjpeg png pcm_s16le webvtt subrip srt ass movtext) \
       --enable-parser=$(join aac aac_latm ac3 av1 h264 hevc vp8 vp9 mpeg4video opus vorbis mpegaudio flac mjpeg png webp) \
       --enable-bsf=$(join aac_adtstoasc h264_mp4toannexb hevc_mp4toannexb vp9_superframe extract_extradata) \
       --enable-filter=$(join scale aresample aformat anull null format) > configure.log ||
